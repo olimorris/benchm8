@@ -85,35 +85,53 @@ export interface LeaderboardRow {
 }
 
 /**
- * Per model: accuracy = mean over tests of the mean accuracy of that test's runs (every test weighs the same,
- * however many runs it has); cost = mean cost per run; speed = median Subject Model seconds per run.
+ * Every category (bongard, data, tooluse) weighs the same in all three pillars, however many tests or runs it has.
+ * Per model:
+ *  - accuracy = mean of the category accuracies; a category's accuracy = mean over its tests of each test's mean run
+ *    accuracy, so every test weighs the same within its category however many runs it has
+ *  - cost per task = mean of the category mean costs per run
+ *  - secs per task = mean of the category median Subject Model seconds per run
  */
 export function leaderboard(runs: ScorableRun[]): LeaderboardRow[] {
-  const byModel = new Map<string, ScorableRun[]>();
-  for (const r of runs) byModel.set(r.model, [...(byModel.get(r.model) ?? []), r]);
+  const byModel = groupBy(runs, (r) => r.model);
 
   const rows = [...byModel].map(([model, modelRuns]) => {
-    const byTest = new Map<string, ScorableRun[]>();
-    for (const r of modelRuns) byTest.set(r.testId, [...(byTest.get(r.testId) ?? []), r]);
-    const testAcc = [...byTest.values()].map((rs) => ({ category: rs[0].category, acc: mean(rs.map((r) => r.accuracy)) }));
-
+    const byCategory = groupBy(modelRuns, (r) => r.category);
     const categories: Record<string, number> = {};
-    for (const cat of new Set(testAcc.map((t) => t.category))) {
-      categories[cat] = mean(testAcc.filter((t) => t.category === cat).map((t) => t.acc));
+    const categoryCosts: number[] = [];
+    const categorySecs: number[] = [];
+    for (const [cat, catRuns] of byCategory) {
+      categories[cat] = mean([...groupBy(catRuns, (r) => r.testId).values()].map((rs) => mean(rs.map((r) => r.accuracy))));
+      const cost = mean(catRuns.flatMap((r) => (r.costUsd == null ? [] : [r.costUsd])));
+      const secs = median(catRuns.flatMap((r) => (r.secs == null ? [] : [r.secs])));
+      if (!Number.isNaN(cost)) categoryCosts.push(cost);
+      if (!Number.isNaN(secs)) categorySecs.push(secs);
     }
-    const accuracy = mean(testAcc.map((t) => t.acc));
-    const costPerTaskUsd = mean(modelRuns.flatMap((r) => (r.costUsd == null ? [] : [r.costUsd])));
-    const secsPerTask = median(modelRuns.flatMap((r) => (r.secs == null ? [] : [r.secs])));
+    const accuracy = mean(Object.values(categories));
+    const costPerTaskUsd = mean(categoryCosts);
+    const secsPerTask = mean(categorySecs);
     // A model with no cost or timing data gets the worst efficiency rather than a free pass.
     const { C, S, E, score } = benchm8Score(
       accuracy,
       Number.isNaN(costPerTaskUsd) ? ANCHORS.costWorst : costPerTaskUsd,
       Number.isNaN(secsPerTask) ? ANCHORS.secsWorst : secsPerTask,
     );
-    return { rank: 0, model, benchm8: score, accuracy, costPerTaskUsd, secsPerTask, C, S, E, runs: modelRuns.length, tests: byTest.size, categories };
+    const tests = new Set(modelRuns.map((r) => r.testId)).size;
+    return { rank: 0, model, benchm8: score, accuracy, costPerTaskUsd, secsPerTask, C, S, E, runs: modelRuns.length, tests, categories };
   });
 
   rows.sort((a, b) => b.benchm8 - a.benchm8);
   rows.forEach((row, i) => (row.rank = i + 1));
   return rows;
+}
+
+function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const group = groups.get(k);
+    if (group) group.push(item);
+    else groups.set(k, [item]);
+  }
+  return groups;
 }

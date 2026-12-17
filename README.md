@@ -12,6 +12,12 @@ Each model gets three numbers per run: accuracy, cost and speed.
 - **Cost**: tokens used by the "Subject Model" node times the per-token prices in `config/models.json`.
 - **Speed**: time spent in the "Subject Model" node, so tool time doesn't count against the model.
 
+Each category (bongard, data, tooluse) counts the same in all three, however many tests it has (v1 has 10 bongard, 5 data and 5 tooluse tests):
+
+- accuracy = mean of the category accuracies, where a category's accuracy is the mean over its tests of each test's mean run accuracy
+- cost per task = mean of the category mean costs per run
+- speed per task = mean of the category median run times
+
 They combine as `Benchm8 = accuracy x (0.7 + 0.3 x E)`, where E is the mean of a cost score and a speed score on fixed log scales ($0.0001 to $1 per task, 0.5 s to 120 s). The anchors are fixed, so adding a model never moves anyone else's score. `src/scoring.ts` has the formulas.
 
 ## Setup

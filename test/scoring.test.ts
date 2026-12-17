@@ -42,14 +42,35 @@ const r = (model: string, testId: string, accuracy: number, costUsd: number | nu
   model, testId, category: testId.split('-')[0], accuracy, costUsd, secs,
 });
 
-test('every test weighs the same in a model\'s accuracy, however many runs it has', () => {
-  const [row] = leaderboard([r('m', 'data-a', 1), r('m', 'data-a', 1), r('m', 'data-a', 1), r('m', 'bongard-b', 0)]);
+test('every test weighs the same within its category, however many runs it has', () => {
+  const [row] = leaderboard([r('m', 'data-a', 1), r('m', 'data-a', 1), r('m', 'data-a', 1), r('m', 'data-b', 0)]);
+  close(row.categories.data, 0.5);
   close(row.accuracy, 0.5);
-  close(row.categories.data, 1);
-  close(row.categories.bongard, 0);
 });
 
-test('speed is the median run time and cost the mean run cost', () => {
+test('every category weighs the same in overall accuracy, however many tests it has', () => {
+  // bongard has two tests at 100%, data one at 0%: category-weighted 0.5, not test-weighted 0.667
+  const [row] = leaderboard([r('m', 'bongard-a', 1), r('m', 'bongard-b', 1), r('m', 'data-c', 0)]);
+  close(row.categories.bongard, 1);
+  close(row.categories.data, 0);
+  close(row.accuracy, 0.5);
+});
+
+test('every category weighs the same in cost and speed, however many runs it has', () => {
+  // bongard: 3 runs, mean cost 0.002, median 2s; data: 1 run, 0.010, 10s
+  // category-weighted: cost (0.002 + 0.010) / 2 = 0.006, secs (2 + 10) / 2 = 6
+  // (run-weighted would give cost 0.004 and median 2.5s)
+  const [row] = leaderboard([
+    r('m', 'bongard-a', 1, 0.001, 1),
+    r('m', 'bongard-a', 1, 0.002, 2),
+    r('m', 'bongard-b', 1, 0.003, 3),
+    r('m', 'data-c', 1, 0.01, 10),
+  ]);
+  close(row.costPerTaskUsd, 0.006);
+  close(row.secsPerTask, 6);
+});
+
+test('within a category, speed is the median run time and cost the mean run cost', () => {
   const [row] = leaderboard([r('m', 'data-a', 1, 0.001, 1), r('m', 'data-a', 1, 0.002, 2), r('m', 'data-a', 1, 0.006, 100)]);
   close(row.secsPerTask, 2);
   close(row.costPerTaskUsd, 0.003);

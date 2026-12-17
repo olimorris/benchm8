@@ -157,4 +157,4 @@ Example record (pretty-printed here; in the file it is one line):
 
 ## results/<suite>/leaderboard.json
 
-Written by `benchm8 score`: `{ suite, generatedAt, anchors, rows }`. Each row: `rank, model, benchm8, accuracy, costPerTaskUsd, secsPerTask, C, S, E, runs, tests, categories` (category -> accuracy). Per model, accuracy is the mean over tests of each test's mean run accuracy, cost is the mean cost per run, speed is the median `secs` per run.
+Written by `benchm8 score`: `{ suite, generatedAt, anchors, rows }`. Each row: `rank, model, benchm8, accuracy, costPerTaskUsd, secsPerTask, C, S, E, runs, tests, categories` (category -> accuracy). Every category weighs the same, however many tests or runs it has. Per model: `accuracy` is the mean of the category accuracies, each category accuracy (in `categories`) being the mean over its tests of each test's mean run accuracy; `costPerTaskUsd` is the mean of the category mean `costUsd` per run; `secsPerTask` is the mean of the category median `secs` per run.
