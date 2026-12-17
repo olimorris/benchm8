@@ -15,6 +15,7 @@ perl -0777 -ne '
   } else { die "no Abstract section\n" }
   s/^## References\s*$/## References {-}\n\n::: {#refs}\n:::/m;
   s/^## Appendix [A-Z]\. /\\clearpage\n\\appendix\n\n## /m;
+  s/^## Appendix [A-Z]\. /## /mg;
   s/^(#{2,3}) [0-9]+(?:\.[0-9]+)*\.? /$1 /mg;
   s/\n\n(?=\|[^\n]*\n\|[-|]+\|\n)/\n\n\\needspace{15\\baselineskip}\n\n/g;
   print;

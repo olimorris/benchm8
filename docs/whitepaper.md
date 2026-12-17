@@ -4,7 +4,7 @@
 
 ## Abstract
 
-Public benchmarks rank language models on general capability, but they do not tell an automation team whether a new model will run its business processes better, more cheaply or faster. Benchm8 is a benchmark built to answer that question for n8n, a workflow automation platform. Version 1 contains 20 tests in three categories that mirror the jobs an AI step does inside a workflow: visual rule induction on Bongard problems generated with NVIDIA's Bongard-LOGO, execution and analysis over batches of synthetic business records, and multi-step tool use. Every test is an n8n workflow that calls the model under test through the same nodes customers use, with expected answers hidden in nodes the model never sees. Deterministic checks score each business case all-or-nothing; a cross-vendor panel of LLM judges, which never scores its own vendor's models, contributes at most 30% of a test's points. Each model runs every test three times. Benchm8 reports accuracy, cost per task and model time separately and combines them into a headline score $B = 100\,A\,(0.7 + 0.3E)$, where efficiency $E$ is the mean of log-scaled cost and speed scores between fixed anchors, so a model's score does not change when other models are added. This paper describes the design and justifies each choice; results for six low-cost models are reported in Section 6.
+Public benchmarks rank language models on general capability, but they do not tell an automation team whether a new model will run its business processes better, more cheaply or faster. Benchm8 is a benchmark built to answer that question for n8n, a workflow automation platform. Version 1 contains 20 tests in three categories that mirror the jobs an AI step does inside a workflow: visual rule induction on Bongard problems generated with NVIDIA's Bongard-LOGO, execution and analysis over batches of synthetic business records, and multi-step tool use. Every test is an n8n workflow that calls the model under test through the same nodes customers use, with expected answers hidden in nodes the model never sees. Deterministic checks score each business case all-or-nothing; a cross-vendor panel of LLM judges, which never scores its own vendor's models, contributes at most 30% of a test's points. Each model runs every test three times. Benchm8 reports accuracy, cost per task, model time and three-run reliability separately, and headlines the all-in cost of an outcome, $K = \bar{c} + (1 - A)\,h$: token cost per task plus the expected cost of a person fixing failed work, with a provisional default of $h = 5$ USD per failure and waiting time priced at zero by default. $K$ depends only on a model's own measurements and published constants, so adding models never moves another model's score. This paper describes the design and justifies each choice; results for six low-cost models are reported in Section 6.
 
 ## 1. Introduction
 
@@ -12,11 +12,11 @@ When a lab releases a model, the launch post reports scores on public benchmarks
 
 Three properties of workflow automation make general leaderboards a poor guide. First, automations run thousands of times without supervision, so cost and latency matter as much as accuracy: a model three points more accurate but twenty times more expensive is usually the wrong choice for a step that runs on every inbound ticket. Most leaderboards report accuracy alone, or show cost and speed on a separate page, a practice Kapoor et al. criticise for agent benchmarks because it rewards needlessly costly systems [@kapoor2025agents]. Second, the harness matters. A model that performs well in a lab's own scaffold may fail when called through a workflow platform's model, agent and tool nodes. Third, business tasks have a low tolerance for partial success: a refund issued to the right customer for the wrong amount still needs a person to fix it.
 
-Benchm8 measures what a model does inside n8n. Each test is an n8n workflow modelled on work people automate, every model is called through the same nodes, and the benchmark reports accuracy, cost and speed together with a single score that weighs them. This paper makes the following contributions:
+Benchm8 measures what a model does inside n8n. Each test is an n8n workflow modelled on work people automate, every model is called through the same nodes, and the benchmark reports accuracy, cost and speed together with a headline in dollars: what an outcome costs once failures are paid for. This paper makes the following contributions:
 
 - **A workflow-native benchmark.** Twenty tests in three categories (visual rule induction, data execution and analysis, multi-step tool use) run as n8n workflows, through the same model, AI Agent and tool nodes customers use (Section 3).
 - **Strict, mostly deterministic scoring.** Business cases score all-or-nothing, deterministic checks carry at least 70% of every test's points, and a cross-vendor judge panel scores the remainder against a reference answer, with no judge scoring its own vendor (Section 4.1).
-- **A headline score with fixed anchors.** Cost and speed are mapped onto log scales between fixed anchors and combined with accuracy through a bounded multiplier, so a published score does not move as models are added and a zero-accuracy model scores zero (Sections 4.2-4.4).
+- **An all-in cost headline.** The headline adds token cost to the expected cost of a person fixing the model's failures, with a reader-adjustable failure cost. It has no anchors, clamps or ceiling, so a published score does not move as models are added and frontier models are not squashed against a bound (Section 4.4). Chance-corrected labels, three-run reliability and test-clustered intervals accompany it (Sections 4.1 and 4.5).
 - **Contamination-resistant visual problems.** Bongard problems are generated from a private pool with a modified Bongard-LOGO generator and rotated across suite versions, after classic problems showed signs of memorisation (Section 3.2).
 - **Versioned, fingerprinted tests.** Test workflows are frozen into a git repository with content hashes, and every run records the hash of the test it ran (Section 3.5).
 
@@ -86,11 +86,11 @@ Bongard's original problems were tried during development and dropped. All six v
 
 **Hidden answers.** Each test is a workflow that stores its expected answers in nodes the model never sees. The model receives only the task; the workflow grades the answer and emits a structured result containing every check outcome, the points scored and, where applicable, the answer passed to the judges.
 
-**Business cases.** Each test is divided into business cases. In tool use a case is one lead, one refund or one ticket; in the data and Bongard categories each check is its own case. A case earns its points only if every check in it passes, and points add across cases (Section 4.1).
+**Business cases.** Each test is divided into business cases. In tool use a case is one lead, one refund or one ticket; in the data category a case is one deliverable, such as a reconciliation's list of unmatched payments; in Bongard each query label is its own case. A case earns its points only if every check in it passes, and points add across cases (Section 4.1).
 
 ### 3.4 Calibration
 
-A test earns its place only if it separates models. In the pilot, most low-cost models scored close to 100% on the first tool-use tests, which is saturation in miniature. Each test must now meet two conditions before a suite version is frozen: a strong reference model scores at least 90%, showing the task is solvable from what the model is given and the checks do not penalise valid answers; and low-cost models spread out rather than clustering at either end. Tests that failed the second condition were replaced with the challenge tests described in Section 3.1. Calibrating against today's models ties the suite's difficulty to them, so tests will saturate again and need replacing.
+A test earns its place only if it separates models. In the pilot, most low-cost models scored close to 100% on the first tool-use tests, which is saturation in miniature. Each test must now meet two conditions before a suite version is frozen: a strong reference model, Claude Sonnet 5.5, scores at least 90%, showing the task is solvable from what the model is given and the checks do not penalise valid answers; and low-cost models spread out rather than clustering at either end. Tests that failed the second condition were replaced with the challenge tests described in Section 3.1. Calibrating against today's models ties the suite's difficulty to them, so tests will saturate again and need replacing.
 
 ### 3.5 Versioning
 
@@ -108,40 +108,48 @@ $$
 p_r = \sum_{i=1}^{n} P_i \cdot \mathbf{1}\!\left[\,\text{every } x \in X_i \text{ passes in run } r\,\right], \qquad P = \sum_{i=1}^{n} P_i. \tag{1}
 $$
 
-**Strict cases, additive tests.** Partial credit per check was used in the pilot and abandoned for two reasons. A business process done almost right is still wrong and needs a person to fix it, so scoring it at 80% overstates the model. Per-check credit also compressed scores: mid-range models landed between 90% and 100% on tool use because most checks were easy and the one discriminating check carried few points. AutomationBench applies the strict rule per task [@shepard2026automationbench]. With five tests per category, whole-task pass/fail would put category scores in steps of 20 points and let one flaky check swing a result, so Benchm8 applies it per case. A model that handles three of four refunds still outscores one that handles none, and per-check results are stored so a whole-task pass rate can be computed from the same data.
+**Strict cases, additive tests.** Partial credit per check was used in the pilot and abandoned for two reasons. A business process done almost right is still wrong and needs a person to fix it, so scoring it at 80% overstates the model. Per-check credit also compressed scores: mid-range models landed between 90% and 100% on tool use because most checks were easy and the one discriminating check carried few points. AutomationBench applies the strict rule per task [@shepard2026automationbench]. With five tests per category, whole-task pass/fail would put category scores in steps of 20 points and let one flaky check swing a result, so Benchm8 applies it per case. The same rule holds in every category: a data test's checks are grouped into the deliverables a person would act on as a whole, such as the list of SLA breaches or the set of unmatched payments, rather than scored check by check. A model that handles three of four refunds still outscores one that handles none, and per-check results are stored so a whole-task pass rate can be computed from the same data.
+
+**Chance-corrected Bongard labels.** Each Bongard query label is a binary choice, so a model that guesses at random expects 2 of the 4 label points, about 36% of a Bongard test's 5.5 points and roughly a third of the category score. Benchm8 therefore scores labels above chance only. With $\ell_r$ of $L = 4$ labels correct in run $r$, the label points are
+
+$$
+p_r^{\text{bongard}} = L \cdot \max\!\left(0,\; \frac{\ell_r / L - 1/2}{1/2}\right), \tag{2}
+$$
+
+so two correct labels score nothing, three score 2 points and four score 4. The alternative, awarding label points only when the judged rule is correct, would make the deterministic part of the score depend on the judges and was rejected for that reason.
 
 **Judge panel.** Some answers have no single right form, such as a stated Bongard rule or a written summary. These are scored by three judge models, one each from Anthropic, OpenAI and Google. Each judge receives a rubric, a reference answer written with the test and the answer under test, and scores each criterion from 0 to 3. Let $J$ be the judge points available in a test (zero if it has no judged answer) and $K_r$ the eligible judges, namely the panel minus any judge from the subject model's vendor. If judge $k$ awards $s_k$ of a possible $m_k$, the judge fraction and run accuracy are
 
 $$
-\bar{q}_r = \frac{1}{|K_r|} \sum_{k \in K_r} \frac{s_k}{m_k}, \tag{2}
+\bar{q}_r = \frac{1}{|K_r|} \sum_{k \in K_r} \frac{s_k}{m_k}, \tag{3}
 $$
 
 $$
-a_r = \frac{p_r + \bar{q}_r \, J}{P + J}, \qquad J \le 0.3\,(P + J). \tag{3}
+a_r = \frac{p_r + \bar{q}_r \, J}{P + J}, \qquad J \le 0.3\,(P + J). \tag{4}
 $$
 
-Each design element addresses a known judge weakness (Section 2.4). A panel from three vendors dilutes any single vendor's house style, following evidence that cross-family panels agree more closely with humans than a single judge [@verga2024juries]. Excluding a judge from its own vendor removes self-preference, the bias most likely to distort a leaderboard of vendors; Anthropic, OpenAI and Google models therefore receive a two-judge mean, which is slightly noisier. A reference answer anchors the judge to the test author's intent [@thakur2025judging]. The coarse four-point scale (missing, partial, mostly there, complete) is a design judgement: each level has a plain meaning, which should make marks more consistent than on a ten- or hundred-point scale, although this has not been tested for Benchm8's rubrics. The 30% cap in Eq. (3) bounds the influence of the least reproducible part of the pipeline: at least 70% of every test's points come from checks that give the same result on every rerun. A 50% cap would allow richer open-ended tasks and was rejected for that reason. In a Bongard test, the four query labels are worth 1 point each and the stated rule 1.5 points, a judge share of $1.5/5.5 \approx 27\%$. The rule is judged because labels alone are weak evidence: random guessing expects 2 of 4 label points, and correct labels with a wrong rule usually indicate luck or a shortcut.
+Each design element addresses a known judge weakness (Section 2.4). A panel from three vendors dilutes any single vendor's house style, following evidence that cross-family panels agree more closely with humans than a single judge [@verga2024juries]. Excluding a judge from its own vendor removes self-preference, the bias most likely to distort a leaderboard of vendors; Anthropic, OpenAI and Google models therefore receive a two-judge mean, which is slightly noisier. A reference answer anchors the judge to the test author's intent [@thakur2025judging]. The coarse four-point scale (missing, partial, mostly there, complete) is a design judgement: each level has a plain meaning, which should make marks more consistent than on a ten- or hundred-point scale, although this has not been tested for Benchm8's rubrics. The 30% cap in Eq. (4) bounds the influence of the least reproducible part of the pipeline: at least 70% of every test's points come from checks that give the same result on every rerun. A 50% cap would allow richer open-ended tasks and was rejected for that reason. In a Bongard test the stated rule is worth 1.5 points, a judge share of $1.5/5.5 \approx 27\%$; it is judged because correct labels with a wrong rule usually indicate luck or a shortcut.
 
 **Aggregation.** Category accuracy $A_g$ is the mean of $a_r$ over all runs $R_g$ in category $g$, and overall accuracy $A$ is the mean of the three category accuracies:
 
 $$
-A_g = \frac{1}{|R_g|} \sum_{r \in R_g} a_r, \qquad A = \frac{1}{3} \sum_{g \in \{\text{bongard},\, \text{data},\, \text{tooluse}\}} A_g. \tag{4}
+A_g = \frac{1}{|R_g|} \sum_{r \in R_g} a_r, \qquad A = \frac{1}{3} \sum_{g \in \{\text{bongard},\, \text{data},\, \text{tooluse}\}} A_g. \tag{5}
 $$
 
-Every test has three runs, so tests within a category carry equal weight. Weighting categories equally prevents Bongard, with ten tests, from setting half of $A$, and ties each category's weight to a decision about what matters rather than to how many tests it holds. The cost is that one Bongard test counts half as much as one data or tool-use test; Bongard has more tests because each carries only five points, and ten give a steadier estimate.
+Every test has three runs, so tests within a category carry equal weight. Weighting categories equally prevents Bongard, with ten tests, from setting half of $A$, and ties each category's weight to a decision about what matters rather than to how many tests it holds. The cost is that one Bongard test counts half as much as one data or tool-use test; Bongard has more tests because each carries only five and a half points, and ten give a steadier estimate.
 
 ### 4.2 Cost
 
 For a run with $t_{\text{in}}$ input and $t_{\text{out}}$ output tokens, summed over every call to the model under test, at per-token prices $\pi_{\text{in}}$ and $\pi_{\text{out}}$, the cost is
 
 $$
-c_r = t_{\text{in}}\,\pi_{\text{in}} + t_{\text{out}}\,\pi_{\text{out}}. \tag{5}
+c_r = t_{\text{in}}\,\pi_{\text{in}} + t_{\text{out}}\,\pi_{\text{out}}. \tag{6}
 $$
 
 Reasoning tokens count as output because providers bill them that way. Cost per task is weighted by category, like accuracy:
 
 $$
-\bar{c}_g = \frac{1}{|R_g|} \sum_{r \in R_g} c_r, \qquad \bar{c} = \frac{1}{3} \sum_{g} \bar{c}_g. \tag{6}
+\bar{c}_g = \frac{1}{|R_g|} \sum_{r \in R_g} c_r, \qquad \bar{c} = \frac{1}{3} \sum_{g} \bar{c}_g. \tag{7}
 $$
 
 The mean is used because cost adds up: an expensive outlier run is a real cost to a team running a workflow a thousand times. Prices are stored separately from token counts, so a model can be re-priced at a negotiated rate without being rerun.
@@ -151,53 +159,63 @@ The mean is used because cost adds up: an expensive outlier run is a real cost t
 For a run, $\tau_r$ is the sum of execution times of every call to the model under test, measured on the model node; time spent in tools is excluded. The speed figure is the mean over categories of the per-category median:
 
 $$
-\tilde{\tau}_g = \operatorname{median}_{r \in R_g} \tau_r, \qquad \tilde{\tau} = \frac{1}{3} \sum_{g} \tilde{\tau}_g. \tag{7}
+\tilde{\tau}_g = \operatorname{median}_{r \in R_g} \tau_r, \qquad \tilde{\tau} = \frac{1}{3} \sum_{g} \tilde{\tau}_g. \tag{8}
 $$
 
 Model time alone is measured because simulated tools return instantly and real ones vary by service. Measured time includes the serving provider's hardware and load as well as the model [@narayanan2023efficiency]; Section 7 discusses this. The median damps a single slow response from a congested provider, as in Artificial Analysis's performance methodology [@aaPerformanceMethodology]. It is taken within a category, where runs are alike, so that Bongard's image-heavy runs do not dominate. End-to-end model time is used rather than time to first token or tokens per second, because a workflow waits for the whole answer before its next node runs.
 
-### 4.4 Headline score
+### 4.4 Headline: all-in cost of an outcome
 
-Let $\mathrm{clamp}(x) = \min(1, \max(0, x))$. The cost score $C$ and speed score $S$ map cost and time onto $[0, 1]$ on a log scale between fixed anchors:
-
-$$
-C = \mathrm{clamp}\!\left(1 - \frac{\ln(\bar{c} / c_{\min})}{\ln(c_{\max} / c_{\min})}\right), \qquad c_{\min} = 10^{-4} \text{ USD}, \quad c_{\max} = 1 \text{ USD}, \tag{8}
-$$
+The headline is the expected all-in cost of one task: what the model charges, what waiting for it costs, and what a person spends fixing the share of work it gets wrong,
 
 $$
-S = \mathrm{clamp}\!\left(1 - \frac{\ln(\tilde{\tau} / \tau_{\min})}{\ln(\tau_{\max} / \tau_{\min})}\right), \qquad \tau_{\min} = 0.5 \text{ s}, \quad \tau_{\max} = 120 \text{ s}. \tag{9}
+K = \bar{c} + \lambda\,\tilde{\tau} + (1 - A)\,h, \tag{9}
 $$
 
-Efficiency $E$ is their mean, and the Benchm8 score $B$ scales accuracy by an efficiency multiplier with weight $w$:
+where $h$ is the cost of a person spotting and fixing a failed task and $\lambda$ is the cost of one second of waiting. Benchm8 publishes $1000K$, the all-in cost per 1,000 tasks in USD; lower is better. Because $1 - A$ is the expected share of a task's points lost, $(1 - A)\,h$ is the expected repair cost per task, treating each task as one unit of work.
+
+**Why replace an accuracy-efficiency score.** An earlier design multiplied accuracy by an efficiency factor built from log-scaled cost and speed between fixed anchors (Appendix B). It had three defects. Accuracy entered linearly, although the cost of failure does not: going from 82% to 95% accuracy cuts failures 3.6-fold but was worth only 13 points. Log-scaled cost rewarded savings worth nothing in dollars: cutting cost from 0.0003 to 0.003 USD per task counted as much as 0.04 to 0.40 USD, and a single human fix costs more than either. And the anchors and clamps, chosen with low-cost models in view, pinned slow, expensive frontier models near the floor of the efficiency factor, so a 95%-accurate reasoning model could not score much above 70. The design also made the strict-case argument of Section 4.1, that a process done almost right needs a person to fix it, without ever charging for that person. Eq. (9) charges for it directly.
+
+**Independence by construction.** $K$ depends only on the model's own measurements and two published constants. There are no anchors, clamps or ceiling, so adding a model never moves another model's score, and frontier models are not squashed against a bound. Changing $h$ or $\lambda$ changes every model's $K$, but all inputs are stored, so any table can be recomputed for any setting.
+
+**Default $h = 5$ USD.** This is about five minutes of an operations person's time at roughly 60 USD per hour fully loaded, enough to notice a failed case (a wrong refund, a bad lead, a missed SLA flag) and fix it by hand. It ignores failures nobody notices, which cost more, so the default is conservative. It is provisional: further research is planned to ground $h$ in real support and operations cost data from n8n customers, and to consider per-category or per-test values (a wrong payout reconciliation costs more than a mislabelled ticket) and a higher cost for failures likely to go unnoticed.
+
+**Default $\lambda = 0$.** Most n8n AI steps run unattended, so waiting costs little, and measured model time mixes the model with OpenRouter's provider routing and load (Section 7). Speed therefore remains a published pillar but does not enter the default headline. An interactive profile with $\lambda > 0$, for chat or webhook steps where a person waits, may be published later.
+
+**Reader-adjustable constants.** Benchm8 is aimed at a customer choosing a model for their own workflow or agent, whose failure cost and tolerance for waiting may differ from the defaults. The published table uses $h = 5$ USD and $\lambda = 0$; the leaderboard lets readers set their own.
+
+**Crossover failure cost.** For two models with $\lambda = 0$, where model 1 is both more accurate and more expensive, the failure cost at which they tie is
 
 $$
-E = \frac{C + S}{2}, \qquad B = 100 \cdot A \cdot \bigl(1 - w + wE\bigr), \qquad w = 0.3. \tag{10}
+h^{*} = \frac{\bar{c}_1 - \bar{c}_2}{A_1 - A_2}. \tag{10}
 $$
 
-**Fixed anchors.** Min-max scaling against the cheapest and most expensive model in the table, or relative ratings as in LMArena [@chiang2024chatbotarena], make each model's score depend on which other models are present. With fixed anchors, $C$ and $S$ depend only on the model's own cost and time, so a score published today means the same after more models are added. The cost floor of $10^{-4}$ USD per task is about a thousand tokens at 0.10 USD per million, near the cheapest current prices; the ceiling of 1 USD per task is 1,000 USD per thousand runs, beyond what most teams would pay for one automated step. The time floor of 0.5 s is near the limit set by a network round trip and a short answer; 120 s is beyond the point where a workflow behind a webhook or chat would time out. Models beyond the anchors are clamped. If prices fall far enough that most models sit at the floor, the anchors will be revised in a new suite version.
+A reader whose failures cost more than $h^{*}$ should prefer the more accurate model. A model that is both cheaper and more accurate than another has the lower $K$ at every $h$.
 
-**Log scales.** Model prices span about four orders of magnitude. On a linear scale, every model below a few cents per task would cluster at the top. On a log scale each tenfold change moves the score equally, which matches how teams compare prices: in multiples rather than cents. The anchors also fix an exchange rate. A tenfold price cut raises $C$ by $1/4$, $E$ by $1/8$ and the multiplier by $w/8 \approx 0.04$; for a model at 80% accuracy this is worth about 3 points of $B$, the same as about 4 points of accuracy. The speed range spans $\log_{10} 240 \approx 2.4$ decades, so a decade of speed is worth about 1.7 times a decade of cost. This weighting follows from the anchors rather than from a deliberate choice; it is defensible because latency limits are usually harder than budgets.
+**Worked example.** Table 2 applies Eq. (9) to four hypothetical models at three values of $h$. At the default, C has the lowest all-in cost: it is nine points less accurate than D but 13 times cheaper per task. As $h$ rises, accuracy matters more, and at $h = 10$ USD the most accurate model, D, has the lowest $K$; the crossover between C and D is $h^{*} = (0.40 - 0.03)/(0.95 - 0.91) = 9.25$ USD. When failures are cheap, as in low-stakes tagging, cheaper models win. This is the intended behaviour: the ranking follows the cost of being wrong.
 
-**Multiplier rather than weighted sum.** A weighted sum such as $0.7A + 0.3E$ gives a free, instant model 30 points for answering every question wrong. The multiplier makes accuracy a precondition ($B = 0$ when $A = 0$) and lets efficiency scale the score between 70% and 100% of accuracy. Cost per correct answer, $\bar{c}/A$, was also considered; it has no place for speed and is unbounded as accuracy approaches zero.
+| Model | $A$ | Cost/task (USD) | $1000K$, $h = 2$ | $1000K$, $h = 5$ | $1000K$, $h = 10$ |
+|---|---|----|----|----|----|
+| A | 0.70 | 0.0003 | 600 | 1,500 | 3,000 |
+| B | 0.82 | 0.002 | 362 | 902 | 1,802 |
+| C | 0.91 | 0.03 | 210 | 480 | 930 |
+| D | 0.95 | 0.40 | 500 | 650 | 900 |
 
-**Choice of $w$.** The weight sets how much accuracy a cheap, fast model can give up and still tie an accurate, slow, expensive one. A model with $E = 1$ scores $100A'$, so it ties a model with accuracy $A$ and efficiency $E$ when
+: Worked example: all-in cost per 1,000 tasks (USD) for four hypothetical models at three failure costs $h$, with $\lambda = 0$. Lower is better.
+
+**Alternatives considered.** Keeping a multiplier but measuring accuracy on an error scale, such as $-\log_{10}(1 - A)$, would make each halving of errors count equally, but it leaves the anchor and clamp problems on the efficiency side. Cost per correct answer, $\bar{c}/A$, has no place for the cost of failures and is unbounded as accuracy approaches zero.
+
+### 4.5 Reliability and uncertainty
+
+The mean accuracy is the right input to an expected cost, but a customer running a step unattended also needs to know how often it fails on the same input. Benchm8 reports pass$^3$, the share of deterministic business cases that pass in all three runs, averaged over categories:
 
 $$
-A' = A\,(1 - w + wE). \tag{11}
+\text{pass}^3_g = \frac{1}{|I_g|} \sum_{i \in I_g} \prod_{r=1}^{3} \mathbf{1}\!\left[\,\text{case } i \text{ passes in run } r\,\right], \qquad \text{pass}^3 = \frac{1}{3} \sum_g \text{pass}^3_g, \tag{11}
 $$
 
-For $A = 0.95$ and $E = 0.1$, the tying accuracy $A'$ is 77.9% at $w = 0.2$, 69.4% at $w = 0.3$, 60.8% at $w = 0.4$ and 52.3% at $w = 0.5$. At $w = 0.3$ a cheap, fast model needs about 70% accuracy to tie. A model that gets three tasks in ten wrong already needs a person checking its work; at $w = 0.5$ a model that fails nearly half its tasks would tie a 95% model, and at $w = 0.2$ the score is close to an accuracy-only ranking. A higher weight suits high-volume, low-stakes steps such as message tagging. Because $w$ is published and all inputs are stored, $B$ can be recomputed with any weight.
+where $I_g$ is the set of cases in category $g$. This follows the pass$^k$ measure of $\tau$-bench [@yao2024taubench]. A Bongard label guessed at random passes all three runs with probability $1/8$, which bounds what chance contributes.
 
-**Worked example.** Table 2 applies Eqs. (8)-(10) to four hypothetical models. B and C finish within half a point: C is nine points more accurate, and B makes up the gap by being 15 times cheaper and four to five times faster. D is the most accurate and scores below both because its efficiency is close to zero. At $w = 0.5$ the order changes, which is why the three pillars are always published next to the headline.
-
-| Model | $A$ | Cost/task (USD) | Model time (s) | $C$ | $S$ | $E$ | $B$ | $B$ ($w=0.5$) |
-|---|---|----|----|---|---|---|---|----|
-| A | 0.70 | 0.0003 | 1.2 | 0.88 | 0.84 | 0.86 | 67.1 | 65.1 |
-| B | 0.82 | 0.002 | 4 | 0.67 | 0.62 | 0.65 | 73.3 | 67.6 |
-| C | 0.91 | 0.03 | 18 | 0.38 | 0.35 | 0.36 | 73.6 | 62.0 |
-| D | 0.95 | 0.40 | 90 | 0.10 | 0.05 | 0.08 | 68.7 | 51.1 |
-
-: Worked example of the headline score for four hypothetical models ($w = 0.3$ unless stated).
+Every published $A$ and $K$ carries a 95% interval from a bootstrap that resamples tests within each category, keeping a test's three runs together, rather than a normal-approximation error bar over all runs [@bowyer2025clt]. With five tests in the data and tool-use categories, these intervals are approximate and likely too narrow; gaps between models that fall inside them should not be read as a ranking.
 
 ## 5. Experimental Setup
 
@@ -224,43 +242,47 @@ For $A = 0.95$ and $E = 0.1$, the tying accuracy $A'$ is 77.9% at $w = 0.2$, 69.
 
 ## 6. Results
 
-> **TODO (Oli): results land around 16:00 on 17 December 2026. Fill Table 4 from results/v1/leaderboard.json and write this section. No numbers below are real.**
+> **TODO (Oli): results land around 15:45 on 17 December 2026. Fill Table 4 and Figure 1 from results/v1 and write this section. No numbers below are real.**
 
-| Model | $A_{\text{bongard}}$ | $A_{\text{data}}$ | $A_{\text{tooluse}}$ | $A$ | $\bar{c}$ (USD) | $\tilde{\tau}$ (s) | $C$ | $S$ | $E$ | $B$ |
-|--------------|-----|-----|-----|---|----|---|---|---|---|---|
-| claude-haiku-5.5 | . | . | . | . | . | . | . | . | . | . |
-| gpt-6-luna | . | . | . | . | . | . | . | . | . | . |
-| gemini-3.8-flash | . | . | . | . | . | . | . | . | . | . |
-| gemini-3.5-flash-lite | . | . | . | . | . | . | . | . | . | . |
-| deepseek-v4.1-flash | . | . | . | . | . | . | . | . | . | . |
-| qwen4-35b-a3b | . | . | . | . | . | . | . | . | . | . |
+| Model | $A_{\text{bongard}}$ | $A_{\text{data}}$ | $A_{\text{tooluse}}$ | $A$ | $\bar{c}$ (USD) | $\tilde{\tau}$ (s) | pass$^3$ | $1000K$ (95% CI) |
+|--------------|-----|-----|-----|---|----|---|----|------|
+| claude-haiku-5.5 | . | . | . | . | . | . | . | . |
+| gpt-6-luna | . | . | . | . | . | . | . | . |
+| gemini-3.8-flash | . | . | . | . | . | . | . | . |
+| gemini-3.5-flash-lite | . | . | . | . | . | . | . | . |
+| deepseek-v4.1-flash | . | . | . | . | . | . | . | . |
+| qwen4-35b-a3b | . | . | . | . | . | . | . | . |
 
-: TODO. Benchm8 v1 results: category and overall accuracy, cost per task, model time, cost, speed and efficiency scores, and headline score ($w = 0.3$), each a mean over three runs.
+: TODO. Benchm8 v1 results: category and overall accuracy, token cost per task, model time, three-run reliability and all-in cost per 1,000 tasks at $h = 5$ USD and $\lambda = 0$, with a 95% interval clustered by test.
 
-TODO (Oli): suggested content for the prose. (i) Ranking by $B$ and by $A$, and where they differ. (ii) Per-category spread, especially whether Bongard separates models. (iii) Run-to-run spread per model, and intervals clustered by test (Section 7). (iv) Notable failure modes, such as the failed calendar hold in the rescheduling test.
+![Placeholder. Accuracy $A$ against token cost per task (log scale) for each model, with 95% intervals clustered by test. Curves join points of equal all-in cost $K$ at $h = 5$ USD; models on a lower curve are cheaper per outcome. Readers who weigh failures differently can read the trade-off directly from the chart.](figures/cost-accuracy.png){width=90%}
+
+TODO (Oli): suggested content for the prose. (i) Ranking by $K$ and by $A$, and where they differ. (ii) Crossover failure costs $h^{*}$ between adjacent models (Eq. 10). (iii) Per-category spread, especially whether Bongard separates models. (iv) pass$^3$ against mean accuracy: which models are flaky. (v) Which gaps fall inside the intervals. (vi) Notable failure modes, such as the failed calendar hold in the rescheduling test.
 
 ## 7. Discussion and Limitations
 
-**Choice of pillars.** Reliability, context length and safety were considered as further pillars. Run-to-run variance is reported alongside the score rather than folded into it; context length and safety are not exercised enough by v1's tests to score fairly. A cost-accuracy Pareto frontier, as Kapoor et al. recommend [@kapoor2025agents], is a better tool for exploring trade-offs than any single number, and any fixed $w$ embeds one buyer's preferences. A single number is still what people quote, so Benchm8 publishes the pillars next to the headline and treats $w = 0.3$ as a default for business processes rather than a universal answer. The headline is sensitive to $w$ (Table 2), and readers choosing a model for a specific workflow should read the per-category accuracy, cost and speed rather than the headline alone.
+**Choice of headline.** Reliability, context length and safety were considered as further pillars. Reliability is reported as pass$^3$ next to the headline rather than folded into it; context length and safety are not exercised enough by v1's tests to score fairly. Kapoor et al. recommend showing the cost-accuracy Pareto frontier rather than one number, because any fixed weighting embeds one buyer's preferences [@kapoor2025agents]. The all-in cost keeps a single number, which is what people quote, but makes its one value judgement explicit and in units a customer can check against their own operation: the cost of a failure, $h$. Figure 1 shows the frontier next to the headline, and the leaderboard lets readers set $h$ and $\lambda$. The ranking depends strongly on $h$ (Table 2), so readers choosing a model for a specific workflow should use their own failure cost and read the per-category results.
 
 **Limitations.** Version 1 is small and early, and its results should be read with these limits in mind.
 
 - *Coverage.* Twenty tests cover a slice of what people automate, and one test can move a category score. Document extraction, long-context work and multi-agent handoffs are not covered.
 - *Model selection.* Only low-cost models are evaluated; frontier models come later.
+- *Failure cost.* $h$ carries much of the headline's weight, and the default of 5 USD is an estimate, not a measurement. Failures are not equal in cost: one global $h$ ignores that a wrong payout reconciliation costs more than a mislabelled ticket, and that unnoticed failures cost more than noticed ones. Equating $1 - A$ with the share of failed work is also an approximation, since judged answers can score partially.
+- *Category weights.* Bongard counts for a third of $A$, although it may partly measure perception and LOGO line drawings are far from receipts and forms. A lower weight, or excluding it from the headline until a text-based rule-induction variant exists, is under consideration.
 - *Visual scope.* The Bongard category uses ten generated problems in one style (LOGO line drawings), and results may not transfer to photographs or documents. Abstract visual reasoning failures in vision-language models are mainly perceptual [@zhang2024visualdeductive], so the category may partly rank vision encoders rather than rule induction; the judged rule statement helps separate the two but does not isolate them.
 - *Synthetic data.* Invented records are cleaner and more regular than real business data, so absolute accuracy is probably higher than in production [@wu2025tablebench].
 - *In-context computation.* The data category gives the model no code tool. Customers can attach one, so the category may penalise models for a weakness that a workflow could route around.
 - *Provider routing.* OpenRouter routes each call to one of several providers, which differ in speed and occasionally in quantisation, so speed partly reflects which provider served the call [@narayanan2023efficiency]. Recording or pinning the provider would reduce this.
 - *Judge bias.* Judges may favour long answers [@dubois2024lengthcontrolled] or text that resembles their own; if self-preference follows familiarity rather than authorship [@wataoka2024selfpreference], vendor exclusion misses models trained on a judge vendor's outputs. Vendor exclusion, the 30% cap and reference answers reduce but do not remove these effects, and vendors on the panel receive a noisier two-judge mean. Judge agreement with human grades has not yet been measured.
-- *Sampling and uncertainty.* Models that reject temperature 0 run at the provider default and may vary more between runs. Nondeterminism tracks provider load [@he2025nondeterminism], so runs made close together may understate variance. Three runs give a usable mean but only a rough estimate of reliability; pass$^k$-style figures need more runs. With 20 tests, differences of a few points between models may be within noise, and intervals should be computed with methods suited to small samples and clustered by test rather than as normal-approximation error bars over all runs [@bowyer2025clt].
-- *Calibration.* Tests were calibrated against low-cost models of the kind being ranked, with no held-out slice, so difficulty is tuned to today's models; the suite will saturate and need harder tests.
+- *Sampling and uncertainty.* Models that reject temperature 0 run at the provider default and may vary more between runs. Nondeterminism tracks provider load [@he2025nondeterminism], so runs made close together may understate variance. Three runs give a usable mean but only a rough estimate of reliability. Intervals clustered by test are reported, but with five tests in two categories they are approximate and probably too narrow [@bowyer2025clt].
+- *Calibration.* Tests were calibrated against low-cost models of the kind being ranked, with Claude Sonnet 5.5 as the reference at 90% or above and no held-out slice. Frontier models will therefore bunch near the ceiling; a harder slice should be held back before they are added, and the suite will saturate and need harder tests.
 - *Harness.* First-class n8n Agents are not tested; v1 uses the AI Agent and Basic LLM Chain nodes. Tools return canned data and do not react to the model, so v1 does not test environments with reactive or shared state [@barres2026tau2bench].
 
-**Future work.** Planned extensions are frontier models; a text variant of rule induction over business records (for example, inferring which invoices a finance team escalates), which isolates induction from perception; first-class Agents once they accept images on these providers; provider pinning; judge calibration against a human-graded sample; and confidence intervals next to every published score.
+**Future work.** Planned extensions are frontier models, with a harder held-back slice; grounding $h$ in support and operations cost data from n8n customers, with per-category or per-test values and a higher cost for unnoticed failures; an interactive profile with $\lambda > 0$; a text variant of rule induction over business records (for example, inferring which invoices a finance team escalates), which isolates induction from perception; first-class Agents once they accept images on these providers; provider pinning; and judge calibration against a human-graded sample.
 
 ## 8. Conclusion
 
-Benchm8 measures what a new model does for the processes people run in n8n. It tests three jobs an AI step performs in a workflow, runs every test through the nodes customers use, scores business cases strictly with deterministic checks and a capped cross-vendor judge panel, and combines accuracy, cost and speed into a score anchored so that it does not drift as models are added. Because the anchors are fixed, a newly released model can be priced, run against the current suite version and added to the table on release day without moving any other model's score.
+Benchm8 measures what a new model does for the processes people run in n8n. It tests three jobs an AI step performs in a workflow, runs every test through the nodes customers use, scores business cases strictly with deterministic checks and a capped cross-vendor judge panel, and headlines the all-in cost of an outcome: token cost plus the expected cost of fixing failures. Because that cost depends only on a model's own measurements and published constants, a newly released model can be priced, run against the current suite version and added to the table on release day without moving any other model's score, by construction rather than by choice of anchors.
 
 ## References
 
@@ -282,3 +304,19 @@ The ten Bongard tests are drawn from the private pool described in Section 3.2 a
 | renewals-sweep | Tool use | Sweep 26 paginated subscriptions due for renewal, sending emails, raising tasks and applying price uplifts |
 
 : Data and tool-use tests in suite v1.
+
+## Appendix B. Rejected design: anchored efficiency multiplier
+
+The first draft of Benchm8 scored models with an accuracy-efficiency multiplier. Cost and speed were mapped onto $[0, 1]$ on log scales between fixed anchors and clamped, with $\mathrm{clamp}(x) = \min(1, \max(0, x))$:
+
+$$
+C = \mathrm{clamp}\!\left(1 - \frac{\ln(\bar{c} / c_{\min})}{\ln(c_{\max} / c_{\min})}\right), \qquad S = \mathrm{clamp}\!\left(1 - \frac{\ln(\tilde{\tau} / \tau_{\min})}{\ln(\tau_{\max} / \tau_{\min})}\right), \tag{B1}
+$$
+
+with $c_{\min} = 10^{-4}$ USD, $c_{\max} = 1$ USD, $\tau_{\min} = 0.5$ s and $\tau_{\max} = 120$ s, and combined as
+
+$$
+E = \frac{C + S}{2}, \qquad B = 100 \cdot A \cdot (1 - w + wE), \qquad w = 0.3. \tag{B2}
+$$
+
+Fixed anchors kept a model's score independent of the other models in the table, and the multiplier gave zero to a zero-accuracy model. The design was replaced for the reasons in Section 4.4: accuracy entered linearly although failure costs do not, log-scaled cost rewarded savings worth less than one human fix, and the anchors and clamps capped slow, expensive frontier models near $B \approx 70$ whatever their accuracy. A side effect of the anchors was that a decade of speed was worth about 1.7 times a decade of cost, a weighting that no one chose. On the models of Table 2, $B$ ranked B (82% accurate, 73.3) above D (95% accurate, 68.7).
