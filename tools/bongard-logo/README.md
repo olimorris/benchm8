@@ -11,6 +11,7 @@ A Bongard problem shows six panels on the left that follow a rule and six on the
 - `sheet.png`: the 6 left panels and the 6 right panels, split by a vertical line
 - `query-1.png` to `query-4.png`: four new panels to sort, two from each side, in shuffled order
 - `answer.json`: `{"rule", "queries", "type", "seed"}`, where `queries` lists `"left"` or `"right"` for each query in order
+- `twin.json`: the text twin, described below. It holds no answers
 
 Problems cycle through Bongard-LOGO's three types, so the 100-problem pool has 34 free-form, 33 basic and 33 abstract:
 
@@ -32,10 +33,32 @@ python3 -m venv .venv && .venv/bin/pip install -r tools/bongard-logo/requirement
 
 - Output: `/tmp/bongard-pool/gen-001` to `gen-100`, plus `pool.local.json`. `_raw/` holds the library's own renders and can be deleted.
 - Seeds: problem `i` uses `base_seed + i*100 + attempt`, with `--base-seed` defaulting to `2026121700`. `attempt` goes up when a draw fails a check, so the seed in `answer.json` is the one that produced the problem. The same command gives the same pool.
-- `--only 7,42` regenerates single problems and leaves the rest of the manifest alone.
+- `--only 7,42` regenerates single problems and leaves the rest of the manifest alone. Basic problems never reuse a shape, so `--only` replays the shape picks of the basic problems before it, using the seeds in `--seeds-from` (default: `pool.json` next to the script). The output is byte-identical to the full run.
 - A full run takes about 12 minutes on a laptop. The Tk window stays hidden.
 
 Uploading to Drive is a separate step. Upload each `gen-NNN` folder into the Bongard folder, then write `pool.json` there with each folder's Drive id as `driveFolderId`.
+
+## Text twin
+
+`twin.json` gives the same problem as text: `{"left": [6 programs], "right": [6 programs], "queries": [4 programs]}`. The queries are in the same order as `query-1.png` to `query-4.png`, so `answer.json` scores both versions. Each program redraws one panel as a turtle path, using the position, heading and scale the painter gave that panel:
+
+```text
+start x=69.5 y=1.3 heading=163.7
+arc right radius 66.4 sweep 90
+line 132.7
+turn left 150
+```
+
+Panels with two figures list `stroke 1` and `stroke 2`. Lengths and angles are rounded to one decimal place, with trailing zeros dropped.
+
+The twin is built so it can't be solved by comparing strings:
+
+- It names no shape, family, concept or side.
+- Panels are shuffled within each side, and figures within a panel.
+- Each stroke starts at a random joint if it's closed and runs in a random direction. The drawing doesn't change, but programs for the same figure don't match line by line.
+- Every panel has its own position, rotation and scale, so the numbers differ even where the structure is the same.
+- `diffable()` flags any left/right pair that is at most one token edit apart. The generator re-randomises the twin up to 10 times and prints any problem that still fails.
+- Each stroke's end point is checked against the painter's turtle. The run stops if they differ by more than half a pixel.
 
 ## Changes from stock Bongard-LOGO
 

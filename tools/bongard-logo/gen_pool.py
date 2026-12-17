@@ -15,6 +15,8 @@ ap.add_argument('--out', required=True)
 ap.add_argument('--n', type=int, default=100)
 ap.add_argument('--base-seed', type=int, default=2026121700)
 ap.add_argument('--only', default='')
+ap.add_argument('--seeds-from', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pool.json'),
+                help='manifest whose seeds --only replays, so earlier picks match the full run')
 args = ap.parse_args()
 REPO = os.path.abspath(args.bongard_repo)
 sys.path.insert(0, REPO)
@@ -405,9 +407,11 @@ def box(paths):
 
 def write_problem(pdir, raw, seed):
     rng = random.Random(seed)
-    pos = [os.path.join(raw, '1', '%d.png' % i) for i in range(N_SIDE)]
-    neg = [os.path.join(raw, '0', '%d.png' % i) for i in range(N_SIDE)]
+    pidx, nidx = list(range(N_SIDE)), list(range(N_SIDE))
+    pos = [os.path.join(raw, '1', '%d.png' % i) for i in pidx]
+    neg = [os.path.join(raw, '0', '%d.png' % i) for i in nidx]
     rng.shuffle(pos); rng.shuffle(neg)
+    num = lambda p: int(os.path.basename(p)[:-4])
     L, Rb = box(pos[:6]), box(neg[:6])
     gap = 60
     sheet = Image.new('RGB', (L.width * 2 + gap + 60, L.height + 60), 'white')
@@ -420,7 +424,174 @@ def write_problem(pdir, raw, seed):
     rng.shuffle(q)
     for i, (pth, _) in enumerate(q, 1):
         panel(pth, 400).save(os.path.join(pdir, 'query-%d.png' % i))
-    return [side for _, side in q]
+    order = ([num(p) for p in pos[:6]], [num(p) for p in neg[:6]], [(side, num(p)) for p, side in q])
+    return [side for _, side in q], order
+
+
+# ---------------------------------------------------------------- text twins
+# The same problem as plain turtle programs, one per panel, built from the poses the painter used.
+# Nothing in a twin names a shape, family, concept or side, and each stroke is re-expressed with a
+# random start (closed strokes) and direction, so programs of the same figure don't match as strings.
+
+def _num(x, nd=1):
+    v = round(float(x), nd)
+    if v == 0:
+        v = 0.0
+    s = ('%.' + str(nd) + 'f') % v
+    return s.rstrip('0').rstrip('.') if '.' in s else s
+
+
+def _norm(a):
+    a = (a + 180.0) % 360.0 - 180.0
+    return 180.0 if abs(a + 180.0) < 1e-9 else a
+
+
+def _moves(actions, scales):
+    """Painter actions -> [(turn_before_deg, move)], move = ('line', d) | ('arc', side, r, sweep)."""
+    out = []
+    pending = 0.0
+    for a, s in zip(actions, scales):
+        pending += a.turn_angle if a.turn_direction == 'L' else -a.turn_angle
+        if isinstance(a, LineAction):
+            out.append((pending, ('line', a.line_length * s)))
+            pending = 0.0
+            continue
+        r, e = a.arc_radius * s, a.arc_angle
+        side = 1 if r >= 0 else -1
+        r = abs(r)
+        if e >= 0:
+            out.append((pending, ('arc', side, r, e)))
+            pending = 0.0
+        else:  # turtle draws a negative extent backwards: turn round, arc the other way, turn round
+            out.append((pending + 180.0, ('arc', -side, r, -e)))
+            pending = 180.0
+    return out, pending
+
+
+def _step(x, y, h, mv):
+    if mv[0] == 'line':
+        t = math.radians(h)
+        return x + mv[1] * math.cos(t), y + mv[1] * math.sin(t), h
+    _, side, r, sw = mv
+    lx, ly = math.cos(math.radians(h + 90)), math.sin(math.radians(h + 90))
+    cx, cy = x + side * r * lx, y + side * r * ly
+    h2 = h + side * sw
+    lx2, ly2 = math.cos(math.radians(h2 + 90)), math.sin(math.radians(h2 + 90))
+    return cx - side * r * lx2, cy - side * r * ly2, h2
+
+
+def _trace(x, y, h, moves):
+    poses = []
+    for tb, mv in moves:
+        h += tb
+        poses.append((x, y, h))
+        x, y, h = _step(x, y, h, mv)
+    return poses, (x, y, h)
+
+
+def _stroke(actions, scales, start, heading, trng):
+    moves, tail = _moves(actions, scales)
+    poses, end = _trace(start[0], start[1], heading, moves)
+    # the same drawing, re-expressed: a random start joint on a closed stroke, a random direction
+    seq = [(0.0, mv) for _, mv in moves]
+    turns = [tb for tb, _ in moves]
+    closed = math.hypot(end[0] - start[0], end[1] - start[1]) < 0.5
+    k = 0
+    if closed and len(moves) > 1:
+        close_turn = _norm(poses[0][2] - (end[2] + tail))
+        turns = [close_turn] + turns[1:]
+        k = trng.randrange(len(moves))
+        order = list(range(k, len(moves))) + list(range(0, k))
+        x, y, h = poses[k]
+        rel = [(turns[i] if j else 0.0, moves[i][1]) for j, i in enumerate(order)]
+        rel_tail = turns[k] if k else close_turn
+    else:
+        x, y, h = poses[0]
+        rel = [(turns[i] if i else 0.0, moves[i][1]) for i in range(len(moves))]
+        rel_tail = 0.0
+    if trng.random() < 0.5:  # walk the stroke from its other end
+        p, e = _trace(x, y, h, rel)
+        rev = []
+        nxt = 0.0
+        for (tb, mv) in reversed(rel):
+            rmv = mv if mv[0] == 'line' else ('arc', -mv[1], mv[2], mv[3])
+            rev.append((-nxt, rmv))
+            nxt = tb
+        rev[0] = (0.0, rev[0][1])
+        x, y, h = e[0], e[1], e[2] + 180.0
+        rel = rev
+    lines = ['start x=%s y=%s heading=%s' % (_num(x), _num(y), _num(h % 360.0))]
+    for tb, mv in rel:
+        tb = _norm(tb)
+        if abs(tb) >= 0.05:
+            lines.append('turn %s %s' % ('left' if tb > 0 else 'right', _num(abs(tb))))
+        if mv[0] == 'line':
+            lines.append('line %s' % _num(mv[1]))
+        else:
+            lines.append('arc %s radius %s sweep %s' % ('left' if mv[1] > 0 else 'right', _num(mv[2]), _num(mv[3])))
+    return lines, (start, heading, end)
+
+
+def _check_stroke(actions, scales, start, heading, end):
+    """The twin's geometry must match what the painter drew."""
+    _wn.penup(); _wn.goto(*start); _wn.setheading(heading)
+    _sp.draw(actions, scales, start, heading)
+    px, py = _wn.position()
+    _wn.clear()
+    if math.hypot(px - end[0], py - end[1]) > 0.5:
+        raise SystemExit('twin geometry drifted from the painter: %s vs %s' % ((px, py), end[:2]))
+
+
+def panel_program(img, trng):
+    shapes = list(range(img.get_num_shapes()))
+    trng.shuffle(shapes)
+    acts, scs = img.get_actions(), img.get_scaling_factors()
+    starts, heads = img.get_start_coordinates(), img.get_start_orientations()
+    out = []
+    for n, si in enumerate(shapes, 1):
+        lines, (st, hd, end) = _stroke(acts[si], scs[si], starts[si], heads[si], trng)
+        _check_stroke(acts[si], scs[si], st, hd, end)
+        out.append(('stroke %d\n' % n if len(shapes) > 1 else '') + '\n'.join(lines))
+    return '\n'.join(out)
+
+
+def _tokens(prog):
+    return re.findall(r'[A-Za-z]+|-?\d+(?:\.\d+)?|=', prog)
+
+
+def _edit(a, b, cap=2):
+    if abs(len(a) - len(b)) > cap:
+        return cap + 1
+    prev = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        cur = [i] + [0] * len(b)
+        for j, y in enumerate(b, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y))
+        prev = cur
+    return prev[-1]
+
+
+def diffable(twin):
+    """Pairs (left i, right j) whose programs are at most one token edit apart."""
+    L = [_tokens(p) for p in twin['left']]
+    Rr = [_tokens(p) for p in twin['right']]
+    return [(i, j) for i, a in enumerate(L) for j, b in enumerate(Rr) if _edit(a, b) <= 1]
+
+
+def write_twin(pdir, pos, neg, order, seed):
+    pos_sheet, neg_sheet, q = order
+    for t in range(10):
+        trng = random.Random('twin-%d-%d' % (seed, t))
+        left = [panel_program(pos[i], trng) for i in pos_sheet]
+        right = [panel_program(neg[i], trng) for i in neg_sheet]
+        trng.shuffle(left); trng.shuffle(right)
+        twin = {'left': left, 'right': right,
+                'queries': [panel_program((pos if side == 'left' else neg)[i], trng) for side, i in q]}
+        bad = diffable(twin)
+        if not bad:
+            break
+    json.dump(twin, open(os.path.join(pdir, 'twin.json'), 'w'), indent=2)
+    return bad
 
 
 # ---------------------------------------------------------------- main
@@ -430,12 +601,22 @@ only = {int(x) for x in args.only.split(',') if x}
 os.makedirs(args.out, exist_ok=True)
 manifest_path = os.path.join(args.out, 'pool.local.json')
 manifest = {m['id']: m for m in json.load(open(manifest_path))} if os.path.exists(manifest_path) else {}
+known = {}
+if only and os.path.exists(args.seeds_from):
+    known = {m['id']: m['seed'] for m in json.load(open(args.seeds_from))}
 for i in range(1, args.n + 1):
-    if only and i not in only:
-        continue
     typ = TYPES[(i - 1) % 3]
     k = (i - 1) // 3
     pid = 'gen-%03d' % i
+    if only and i not in only:
+        # basic problems never reuse a shape, so replay the picks this problem made in the full run
+        if typ == 'basic' and i < max(only) and pid in known:
+            for attempt in range(known[pid] - args.base_seed - i * 100 + 1):
+                try:
+                    build_basic(np.random.RandomState(args.base_seed + i * 100 + attempt), k + attempt * 7)
+                except RuntimeError:
+                    pass
+        continue
     for attempt in range(20):
         seed = args.base_seed + i * 100 + attempt
         rs = np.random.RandomState(seed)
@@ -454,7 +635,10 @@ for i in range(1, args.n + 1):
             print(pid, 'attempt', attempt, 'rejected: figure clipped at panel edge')
             continue
         pdir = os.path.join(args.out, pid)
-        queries = write_problem(pdir, os.path.join(raw, 'png'), seed)
+        queries, order = write_problem(pdir, os.path.join(raw, 'png'), seed)
+        bad = write_twin(pdir, pos, neg, order, seed)
+        if bad:
+            print(pid, 'twin still diffable (left, right):', bad)
         ans = {'rule': rule, 'queries': queries, 'type': typ, 'seed': seed}
         json.dump(ans, open(os.path.join(pdir, 'answer.json'), 'w'), indent=2)
         manifest[pid] = dict(id=pid, type=typ, concept=concept, rule=rule, queries=queries, seed=seed)
