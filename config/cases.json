@@ -1,0 +1,47 @@
+{
+  "_note": "Business cases per data test for strict scoring: a case passes only if every check in it passes. checks are indices into the run record's checks[] (matched by position, never by name). One case per deliverable field the model returns. Tests not listed here score one case per check (tooluse checks already are one case each; a Bongard problem is always one case).",
+  "data-campaign-stats": {
+    "cases": [
+      {"name": "roasByCampaign", "checks": [0]},
+      {"name": "bestRoasCampaign", "checks": [1]},
+      {"name": "totalSpend", "checks": [2]},
+      {"name": "totalConversions", "checks": [3]},
+      {"name": "cpaWorsenedCampaigns", "checks": [4]}
+    ]
+  },
+  "data-crm-leads": {
+    "cases": [
+      {"name": "uniqueLeads", "checks": [0]},
+      {"name": "removedLeadIds", "checks": [1]},
+      {"name": "leadsBySource", "checks": [2]},
+      {"name": "topCompanyDomains", "checks": [3]},
+      {"name": "enterpriseLeads", "checks": [4]}
+    ]
+  },
+  "data-inventory-ledger-replay": {
+    "cases": [
+      {"name": "closingStock", "checks": [0, 1, 2, 3, 4, 5]},
+      {"name": "duplicateEventIds", "checks": [6]},
+      {"name": "oversoldEventIds", "checks": [7]},
+      {"name": "belowReorderSkus", "checks": [8]}
+    ]
+  },
+  "data-payout-reconciliation": {
+    "cases": [
+      {"name": "missingPaymentOrderIds", "checks": [0]},
+      {"name": "doubleChargedOrderIds", "checks": [1]},
+      {"name": "amountMismatchOrderIds", "checks": [2, 3]},
+      {"name": "orphanChargeTxnIds", "checks": [4]},
+      {"name": "refundMismatchOrderIds", "checks": [5]},
+      {"name": "novemberNetByCurrency", "checks": [6, 7]},
+      {"name": "novemberNetUsd", "checks": [8]}
+    ]
+  },
+  "data-sla-business-hours": {
+    "cases": [
+      {"name": "breachedTicketIds", "checks": [0, 1, 2, 3, 4, 5]},
+      {"name": "elapsedMinutes", "checks": [6, 7]},
+      {"name": "breachesByTeam", "checks": [8]}
+    ]
+  }
+}

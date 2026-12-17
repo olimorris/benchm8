@@ -4,11 +4,23 @@ import { resultsDir } from '../config.ts';
 import { readJsonl, type RunRecord } from '../runs.ts';
 import type { LeaderboardRow } from '../scoring.ts';
 
-/** Sheets want flat rows: nested fields become JSON text, category accuracies become their own columns. */
+/** Sheets want flat rows: intervals and lists become text, each category's figures become their own columns. */
 export function leaderboardRows(rows: LeaderboardRow[]) {
-  return rows.map(({ categories, ...rest }) => ({
+  return rows.map(({ categories, K1000CI, accuracyCI, runsMissing, ...rest }) => ({
     ...rest,
-    ...Object.fromEntries(Object.entries(categories).map(([k, v]) => [`accuracy_${k}`, v])),
+    K1000_lo: K1000CI?.[0] ?? null,
+    K1000_hi: K1000CI?.[1] ?? null,
+    accuracy_lo: accuracyCI[0],
+    accuracy_hi: accuracyCI[1],
+    runsMissing: runsMissing.join('; '),
+    ...Object.fromEntries(
+      Object.entries(categories).flatMap(([cat, c]) => [
+        [`accuracy_${cat}`, c.accuracy],
+        [`costPerCaseUsd_${cat}`, c.costPerCaseUsd],
+        [`K1000_${cat}`, c.K1000],
+        [`pass3_${cat}`, c.pass3],
+      ]),
+    ),
   }));
 }
 

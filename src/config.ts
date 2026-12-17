@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { CaseMap, ScoringConfig } from './scoring.ts';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 export const PROJECT_ID = 'sTv6IPgwxoLsefuW'; // tdr project "Benchm8"
@@ -23,6 +24,7 @@ export interface JudgeModel {
 export interface ModelsConfig {
   subjects: SubjectModel[];
   judges: JudgeModel[];
+  scoring: ScoringConfig;
 }
 
 export function loadEnv() {
@@ -49,6 +51,12 @@ export function requireMcpToken(token: string | null, command: string): string {
 
 export function loadModels(): ModelsConfig {
   return JSON.parse(readFileSync(resolve(ROOT, 'config/models.json'), 'utf8'));
+}
+
+/** config/cases.json: which checks of a data test form one business case. */
+export function loadCaseMap(): CaseMap {
+  const { _note, ...map } = JSON.parse(readFileSync(resolve(ROOT, 'config/cases.json'), 'utf8'));
+  return map;
 }
 
 export const suiteDir = (suite: string) => resolve(ROOT, 'suites', suite);
