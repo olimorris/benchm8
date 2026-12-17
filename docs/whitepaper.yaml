@@ -1,0 +1,23 @@
+title: "Benchm8"
+subtitle: "Measuring what a new model does for your n8n workflows"
+author: "The Benchm8 team"
+date: "Version 1 draft, December 2026"
+geometry: margin=1.8cm
+fontsize: 12pt
+linestretch: 1
+toc: true
+toc-depth: 2
+numbersections: true
+secnumdepth: 2
+colorlinks: true
+linkcolor: black
+urlcolor: blue
+header-includes: |
+  \usepackage{titlesec}
+  \titleformat{\paragraph}[hang]{\normalfont\normalsize\bfseries}{}{0pt}{}
+  \titlespacing*{\paragraph}{0pt}{1.5ex}{0.5ex}
+  \usepackage{booktabs}
+bibliography: references.bib
+csl: harvard-bath.csl
+reference-section-title: References
+link-citations: true
