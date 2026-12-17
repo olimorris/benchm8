@@ -1,366 +1,284 @@
-# Benchm8: measuring what a new model does for your n8n workflows
+# Benchm8: Measuring Language Models on Accuracy, Cost and Speed in n8n Workflows
 
-*Version 1 draft, December 2026*
+*Oli Morris, n8n. Version 1 draft, December 2026.*
 
-## The question
+## Abstract
 
-When a lab releases a model, the launch post reports scores on public benchmarks: graduate-level science, competition maths, coding. Those scores rank models on general capability. They don't answer the question an n8n customer asks on release day:
+Public benchmarks rank language models on general capability, but they do not tell an automation team whether a new model will run its business processes better, more cheaply or faster. Benchm8 is a benchmark built to answer that question for n8n, a workflow automation platform. Version 1 contains 20 tests in three categories that mirror the jobs an AI step does inside a workflow: visual rule induction on Bongard problems generated with NVIDIA's Bongard-LOGO, execution and analysis over batches of synthetic business records, and multi-step tool use. Every test is an n8n workflow that calls the model under test through the same nodes customers use, with expected answers hidden in nodes the model never sees. Deterministic checks score each business case all-or-nothing; a cross-vendor panel of LLM judges, which never scores its own vendor's models, contributes at most 30% of a test's points. Each model runs every test three times. Benchm8 reports accuracy, cost per task and model time separately and combines them into a headline score $B = 100\,A\,(0.7 + 0.3E)$, where efficiency $E$ is the mean of log-scaled cost and speed scores between fixed anchors, so a model's score does not change when other models are added. This paper describes the design and justifies each choice; results for six low-cost models are reported in Section 6.
 
-> As a customer, how will new model X from company Y improve the business processes I run in n8n?
+## 1. Introduction
 
-Benchm8 is built to answer that question. Each test is an n8n workflow modelled on work people automate: inferring a rule from a few examples, analysing a batch of orders or tickets, and calling tools to finish a task. Every model runs the same tests through the same n8n nodes customers use. Benchm8 reports accuracy, cost and speed separately, and combines them into one headline score with fixed reference points, so a score published today still means the same thing after ten more models have been added.
+When a lab releases a model, the launch post reports scores on public benchmarks such as graduate-level science, competition mathematics and coding. These scores rank models on general capability. They do not answer the question an n8n customer asks on release day: *how will model X improve the business processes I already run in n8n?*
 
-This paper describes what v1 tests, how it scores, why we made each design choice, and how Benchm8 relates to existing benchmarks.
+Three properties of workflow automation make general leaderboards a poor guide. First, automations run thousands of times without supervision, so cost and latency matter as much as accuracy: a model three points more accurate but twenty times more expensive is usually the wrong choice for a step that runs on every inbound ticket. Most leaderboards report accuracy alone, or show cost and speed on a separate page, a practice Kapoor et al. criticise for agent benchmarks because it rewards needlessly costly systems [@kapoor2025agents]. Second, the harness matters. A model that performs well in a lab's own scaffold may fail when called through a workflow platform's model, agent and tool nodes. Third, business tasks have a low tolerance for partial success: a refund issued to the right customer for the wrong amount still needs a person to fix it.
 
-## Three pillars: accuracy, cost and speed
+Benchm8 measures what a model does inside n8n. Each test is an n8n workflow modelled on work people automate, every model is called through the same nodes, and the benchmark reports accuracy, cost and speed together with a single score that weighs them. This paper makes the following contributions:
 
-An automation runs thousands of times, often without a person watching. A team choosing a model for a workflow weighs three things:
+- **A workflow-native benchmark.** Twenty tests in three categories (visual rule induction, data execution and analysis, multi-step tool use) run as n8n workflows, through the same model, AI Agent and tool nodes customers use (Section 3).
+- **Strict, mostly deterministic scoring.** Business cases score all-or-nothing, deterministic checks carry at least 70% of every test's points, and a cross-vendor judge panel scores the remainder against a reference answer, with no judge scoring its own vendor (Section 4.1).
+- **A headline score with fixed anchors.** Cost and speed are mapped onto log scales between fixed anchors and combined with accuracy through a bounded multiplier, so a published score does not move as models are added and a zero-accuracy model scores zero (Sections 4.2-4.4).
+- **Contamination-resistant visual problems.** Bongard problems are generated from a private pool with a modified Bongard-LOGO generator and rotated across suite versions, after classic problems showed signs of memorisation (Section 3.2).
+- **Versioned, fingerprinted tests.** Test workflows are frozen into a git repository with content hashes, and every run records the hash of the test it ran (Section 3.5).
 
-- Accuracy: how often the model produces the right result.
-- Cost: what one run of the task costs.
-- Speed: how long the workflow waits for the model.
+## 2. Related Work
 
-The ideal model is 100% accurate, costs nothing and answers instantly.
+### 2.1 Business-automation and agent benchmarks
 
-**Why these three.** They are the three numbers a team trades off when it picks a model for a production workflow, and all three can be measured without opinion. Most leaderboards report accuracy alone and leave cost and speed to a separate page, if they report them at all. That ranks models for a buyer with no budget and no latency limit. For a workflow that runs on every inbound ticket, a model that is 3 points more accurate but 20 times more expensive is usually the wrong choice, and an accuracy-only table hides that.
+The closest work is Zapier's AutomationBench, which asks agents to complete multi-app business workflows in a simulated company with 47 SaaS tools across sales, marketing, operations, support, finance and HR [@shepard2026automationbench; @zapierAutomationBenchRepo]. Scoring is deterministic on the final state of the simulated apps, with no LLM judge, and a task counts only if every assertion passes. Version 1.5 runs each task five times and counts only tasks solved on all five [@zapier2026automationbench15]. Artificial Analysis runs an independent version, AutomationBench-AA, on Zapier's private held-out set, with partial credit for objectives met and zero for any guardrail violation [@aaAutomationBenchAA]. $\tau$-bench evaluates agents that serve a simulated user under domain policies, compares the final database state with a goal state, and introduces pass$^k$, the probability that all $k$ trials succeed, as a reliability measure [@yao2024taubench]. The Berkeley Function Calling Leaderboard (BFCL) matches function calls against an answer key, largely by abstract syntax tree comparison [@patil2025bfcl]; an Epoch AI review found defects in 24 of 50 sampled tasks [@epoch2026bfclreview].
 
-**Alternatives we considered.** We considered adding reliability (variance between runs), context length and safety as further pillars. Reliability is reported alongside the score from the per-run data rather than folded into it (see *Runs and variance*). Context length and safety matter, but v1's tests don't exercise them enough to score them fairly. We also considered reporting only a Pareto chart of accuracy against cost, as Artificial Analysis does on its site. A chart is the better tool for exploring trade-offs. A single number is still what people quote, so we publish both: the three pillars and a headline score.
+$\tau^2$-bench extends this to a telecom domain in which the user also acts on shared state [@barres2026tau2bench]. AppWorld simulates nine everyday apps with 457 APIs and scores 750 tasks with state-based unit tests that accept any valid solution path and also check for unintended changes [@trivedi2024appworld]. WorkArena evaluates web agents on 33 knowledge-work tasks in a hosted ServiceNow instance [@drouin2024workarena], and TheAgentCompany builds a simulated software company in which the best agent completed 30% of professional tasks autonomously [@xu2025theagentcompany]. AgentBench spans eight interactive environments and attributes most failures to poor long-term reasoning, decision-making and instruction following [@liu2024agentbench]. ToolBench, by contrast, calls over 16,000 live APIs and scores trajectories with an LLM judge [@qin2024toolllm]. GAIA withholds answers to 300 of its 466 questions for a leaderboard and designs each question to have a short, exactly checkable answer [@mialon2024gaia].
 
-## What v1 tests
+For data work, DA-Code gives agents a code sandbox over real datasets, where the best models reached 30.5% accuracy [@huang2024dacode]; InfiAgent-DABench converts open-ended analysis questions into closed-form answers so they can be checked without a judge [@hu2024infiagentdabench]; and TableBench finds a substantial gap between academic table benchmarks and industrial tabular reasoning [@wu2025tablebench].
 
-Version 1 has three categories and 20 tests: ten Bongard problems and five tests each for data analysis and tool use. The categories were chosen because they map onto the three jobs an AI step most often does inside an n8n workflow: infer a rule from examples and apply it, analyse or transform a batch of data, and act through tools.
+These benchmarks share Benchm8's preference for deterministic, state-based checks. None runs in n8n's nodes, and none folds cost or speed into its score. AutomationBench asks whether an agent can finish a whole cross-app workflow without error; Benchm8 asks how much a model improves the AI steps inside workflows people already run, per dollar and per second.
 
-### 1. Visual rule induction (Bongard problems)
+### 2.2 Leaderboards and evaluation frameworks
 
-#### What a Bongard problem is
+The Artificial Analysis Intelligence Index averages pass@1 scores across nine evaluations of knowledge work, coding, science and general knowledge, with AutomationBench-AA at 5% weight [@aaIntelligenceMethodology]. It reports cost to run the index, output speed, time to first token and end-to-end time alongside, but not combined with, accuracy [@aaPerformanceMethodology]. LMArena (formerly Chatbot Arena) fits a Bradley-Terry model to blind pairwise human preferences [@chiang2024chatbotarena]; its scores are relative and move as models are added. HELM measures many scenarios on several metrics, including accuracy, calibration, robustness and efficiency, without a single trade-off score [@liang2023helm]. Kapoor et al. argue that agent evaluations should optimise cost and accuracy jointly and report the cost-accuracy Pareto frontier [@kapoor2025agents]. HELM's efficiency work shows that runtimes measured through black-box APIs conflate the model with the provider's serving stack and load [@narayanan2023efficiency]. Frameworks such as EleutherAI's lm-evaluation-harness [@biderman2024lessons; @eleutherHarnessRepo], the UK AI Security Institute's Inspect [@aisiInspect] and promptfoo [@promptfooAssertions] provide machinery for writing evaluations, including model-graded rubrics, but are tools rather than benchmarks of business work.
 
-Bongard problems come from the Soviet computer scientist Mikhail Bongard. His collection of 100 puzzles first appeared in an appendix to his 1967 Russian book on pattern recognition and reached English readers in the 1970 translation, *Pattern Recognition* [@bongard1970; @wikipediaBongard]. Each puzzle shows twelve panels split into two groups of six. Every panel on the left satisfies a rule and every panel on the right breaks it. The solver has to state the rule: "the left panels all contain a closed curve", for instance.
+Table 1 summarises how these benchmarks relate to the question Benchm8 addresses.
 
-Douglas Hofstadter brought the problems to a wide audience in *Gödel, Escher, Bach*, where he wrote that "the skill of solving Bongard problems lies very close to the core of 'pure' intelligence, if there is such a thing" [@hofstadter1979; quoted in @wikipediaBongard]. Machine learning research has since built benchmarks on the same format:
+| Benchmark | Scoring | Gap for an n8n customer |
+|-------------|-----------|-----------|
+| AutomationBench [@shepard2026automationbench] | Final-state checks; all assertions must pass | Zapier harness; no cost or speed in score |
+| AutomationBench-AA [@aaAutomationBenchAA] | Partial credit; zero on guardrail violation | Same harness gap; efficiency reported separately |
+| AA Intelligence Index [@aaIntelligenceMethodology] | Weighted pass@1 | Mostly not automation; trade-off left to reader |
+| BFCL v4 [@patil2025bfcl] | Call matching against answer key | Tests the call, not the business outcome |
+| $\tau$-bench [@yao2024taubench] | Final database state; pass$^k$ | Customer-service dialogue; no cost or speed |
+| LMArena [@chiang2024chatbotarena] | Bradley-Terry on human votes | Preference, not correctness; relative scores |
+| HELM [@liang2023helm] | Per-metric, per-scenario | Academic scenarios; no single trade-off |
 
-- **Bongard-LOGO** (Nie et al., NeurIPS 2020) generates thousands of problems from shapes drawn in the LOGO action language, to measure the gap between machine pattern recognition and human concept learning [@nie2020bongardlogo].
-- **Bongard-HOI** (Jiang et al., CVPR 2022) uses natural photos of human-object interactions to test few-shot visual reasoning [@jiang2022bongardhoi].
-- **Bongard-OpenWorld** (ICLR 2024) moves to free-form real-world concepts and tests vision-language models and LLMs directly. Its best reported approach reached about 64% accuracy, against 50% for guessing [@wu2024bongardopenworld].
-- **Bongard in Wonderland** returns to Bongard's original 100 problems. The best model in the paper, o1, solved 43 of them, and models missed concepts humans find trivial, such as spirals [@wust2024wonderland].
-- **Reasoning limits of multimodal LLMs.** Małkiński, Pawlonka and Mańdziuk tested eight multimodal LLMs on three Bongard datasets. The models had some success on the real-world image sets (Bongard-HOI and Bongard-OpenWorld) and struggled with the classic synthetic problems. Re-rendering the classic concepts as real-world images (Bongard-RWR) didn't close the gap, so the authors attribute it to limits in abstract visual reasoning rather than to the synthetic drawing style [@malkinski2025reasoning].
-- **Bongard-RWR+** scales that idea to 5,400 problems with generated realistic images, checked by people. Vision-language models recognised coarse concepts but consistently struggled with fine-grained ones [@pawlonka2026rwrplus].
+: Benchmarks related to Benchm8 and the question each leaves open for an n8n customer. Evaluation frameworks (lm-evaluation-harness, Inspect, promptfoo) are omitted because they do not publish model comparisons.
 
-On the solver side, Depeweg, Rothkopf and Jäkel induce rules in a formal visual language using Bayesian inference. They add pragmatic constraints, since Bongard chose his examples to communicate the concept rather than at random, and their system solves more of the original problems than earlier approaches [@depeweg2024solving]. That framing, a concept as a short program over visual primitives, is also how the Bongard-LOGO generator builds problems.
+### 2.3 Bongard problems and visual rule induction
 
-What these benchmarks share is the task: infer a rule from a handful of positive and negative examples, then apply it.
+Bongard problems originate in Mikhail Bongard's 1967 book on pattern recognition, translated into English in 1970 [@bongard1970; @wikipediaBongard]. Each problem shows six panels that satisfy a rule and six that break it, and the solver must state the rule. Hofstadter popularised them as close to "the core of 'pure' intelligence" [@hofstadter1979; quoted in @wikipediaBongard]. Bongard-LOGO generates thousands of problems from programs in the LOGO action language, so each concept is known by construction [@nie2020bongardlogo]. Bongard-HOI uses natural images of human-object interactions [@jiang2022bongardhoi]; Bongard-OpenWorld uses free-form real-world concepts, and its best approach reached about 64% against a 50% chance baseline [@wu2024bongardopenworld]. On Bongard's original 100 problems, the best model in Bongard in Wonderland, o1, solved 43, and models missed concepts humans find trivial, such as spirals [@wust2024wonderland]. Małkiński et al. found that multimodal LLMs struggle most on the classic synthetic problems, and that re-rendering them as real-world images (Bongard-RWR) does not close the gap, pointing to limits in abstract visual reasoning rather than drawing style [@malkinski2025reasoning]. Bongard-RWR+ scales this to 5,400 human-checked problems and finds that vision-language models recognise coarse concepts but struggle with fine-grained ones [@pawlonka2026rwrplus]. Visual reasoning failures are not specific to Bongard problems: on Raven's Progressive Matrices, vision-language models lag far behind their text reasoning, and the main failure is perceiving and separating the abstract patterns in the panels [@zhang2024visualdeductive]. ARC-AGI-2 is the best-known current benchmark of few-shot rule induction, with private evaluation sets to limit contamination [@chollet2025arcagi2]. Benchm8 uses Bongard problems rather than ARC grids because ARC tasks can be serialised as text, whereas business inputs such as receipts and forms arrive as images, and because the Bongard-LOGO generator gives an unbounded supply of fresh problems with known answers. On the solver side, Depeweg et al. treat a concept as a short program over visual primitives and induce it by Bayesian inference with pragmatic constraints [@depeweg2024solving].
 
-#### The Benchm8 version
+### 2.4 LLM judges and benchmark saturation
 
-Each Bongard test is one problem in the classic format: six panels on the left that follow a rule, six on the right that don't, and four new query panels. The model labels each query panel left or right, then states the rule in words.
+LLM judges show position, verbosity and self-enhancement biases, while strong judges still agree with human preferences more than 80% of the time [@zheng2023judging]. Ye et al. catalogue twelve judge biases and find that strong judges still show significant biases on specific tasks [@ye2025justice]. Length bias is large enough to change rankings: correcting for it raised AlpacaEval's correlation with Chatbot Arena from 0.94 to 0.98 [@dubois2024lengthcontrolled]. Models can recognise their own outputs and rate them higher [@panickssery2024self], although Wataoka et al. find that judges favour low-perplexity text whether or not they wrote it, suggesting that self-preference is partly a preference for familiar text [@wataoka2024selfpreference]. Even with a reference answer, only the largest judges align reasonably with humans, and they remain lenient [@thakur2025judging]. Verga et al. show that a panel of judges from different model families agrees with human judgements more closely than a single strong judge [@verga2024juries]. Benchm8's judge design (Section 4.1) draws on these findings.
 
-Scoring follows the general rules below. Each query label is a deterministic check worth 1 point, 4 points in all. A judge panel scores the stated rule against the reference rule recorded when the problem was generated, worth 1.5 points. The judge's share is $1.5 / 5.5 \approx 27\%$, under the 30% cap. With ten problems per suite version, the category carries 40 label points and 15 judge points. The rule is judged because labels alone are a weak signal: each label is a binary choice, so a model guessing at random expects 2 of the 4 check points. Correct labels with a wrong rule usually mean luck or a shortcut, and the judged rule separates those from real solutions.
+Static benchmarks lose their power to separate models as scores approach the ceiling and as items leak into training data; MMLU [@hendrycks2021mmlu] and GSM8K [@cobbe2021gsm8k] are widely cited examples. LiveBench responds by refreshing questions from recent sources and scoring only against objective ground truth [@white2025livebench]. Benchm8's generated problems, calibration and rotation (Sections 3.2-3.4) follow the same logic.
 
-#### Why images
+## 3. Benchmark Design
 
-We kept the classic visual format for three reasons:
+### 3.1 Task categories
 
-1. Visual abstraction plus few-shot rule induction is where models have historically been weakest. The results above show it: the best model in Bongard in Wonderland solved fewer than half of the original problems [@wust2024wonderland], Bongard-OpenWorld's best result sat about 14 points above chance [@wu2024bongardopenworld], and multimodal LLMs struggled most on the synthetic, line-drawn problems closest to Bongard-LOGO's [@malkinski2025reasoning]. A category where current models still fail separates them, where one they all pass at 95% would not.
-2. Many business processes start with images: receipts, scanned forms, product photos, screenshots in support tickets. A model that can't spot what a set of pictures has in common will struggle to sort them by an unwritten rule.
-3. All six v1 models accept image input through OpenRouter, so the category doesn't exclude anyone.
+Version 1 has three categories and 20 tests: ten Bongard problems, five data tests and five tool-use tests. The categories correspond to the three jobs an AI step most often does in an n8n workflow: infer a rule from examples and apply it, analyse or transform a batch of data, and act through tools. Appendix A lists the data and tool-use tests.
 
-The trade-off is that a visual test mixes perception with reasoning. When a model fails, it may not have seen the spiral, or it may have seen it and missed the rule. The judged rule statement helps tell these apart, since the model's description shows what it noticed. Images also cost more tokens than text, which counts against a model in the cost pillar. We think that is fair, since a customer sending images pays the same.
+**Visual rule induction.** Each Bongard test shows six panels that follow a rule, six that do not, and four query panels. The model labels each query panel *left* or *right* and states the rule in words. The visual format was kept for three reasons. Few-shot visual abstraction is where models have been weakest (Section 2.3), so the category separates models rather than letting them all pass. Many business processes start with images, such as receipts, scanned forms, product photos and screenshots in support tickets. And all six models in v1 accept image input through OpenRouter, so the category excludes none of them. The cost is that a visual test mixes perception with reasoning; the judged rule statement shows what the model noticed and helps separate the two. Images also cost more tokens than text, which counts against a model in the cost score, as it would for a customer.
 
-#### Where the problems come from
+**Data execution and analysis.** The model receives roughly 80 to 200 synthetic records shaped like data in real n8n templates (orders, support tickets, leads, ad campaigns, inventory events) and must compute figures, flag rows that match a condition and summarise its findings. This is work people hand to a model instead of writing a Code node, typically as a single LLM call with no code tool. It therefore tests in-context computation: whether a model can compute over a batch without dropping or inventing rows. Data benchmarks that provide a code interpreter [@huang2024dacode; @hu2024infiagentdabench] measure a different skill. Batches are large enough to rule out inspection by eye and small enough to fit any current model's context window. Three of the five tests are multi-step challenges in which an early slip carries through: reconciling a payout report against orders, refunds and fees; computing support response times in business hours across three time zones with holidays; and replaying an inventory ledger to find the true stock position.
 
-Every Bongard problem in v1 is generated with NVIDIA's Bongard-LOGO generator, released under the MIT licence [@nie2020bongardlogo; @nvlabsBongardLogoRepo]. The generator draws each panel from a program in the LOGO action language, so every problem comes with an exact ground truth: the concept that separates the two sides is known by construction, not inferred by whoever made the puzzle. We run it with fresh seeds. None of the problems comes from the published Bongard-LOGO dataset, which is public and may be in training data. The generator code and the copyright and MIT licence notice are kept with our fork in the repository under `tools/bongard-logo/`.
+**Multi-step tool use.** The model receives a business task and a set of simulated tools (reading email, looking up contacts, creating tasks, scheduling meetings) and must call the right tools, in a workable order, with the right arguments. Tool-calling agents fail in ways single-call tests miss: the wrong tool, the right tool with a wrong argument, or a task abandoned halfway. The tools return canned data, so every run starts from the same state and the outcome can be checked exactly; live APIs would make scores depend on external state and the network. Checks include negative conditions, such as no refund for an ineligible request and no cancelled appointment, so a model that takes an unrequested action fails the case. In the hardest test, one calendar hold fails partway through, and the model must notice the failure and re-plan rather than report success.
 
-Bongard-LOGO defines three problem types: free-form shapes, basic shapes, and abstract attributes such as convexity or symmetry. We made two changes to the generator:
+### 3.2 Bongard problem generation
 
-- Stroke textures no longer differ between the two sides. In Bongard-LOGO's free-form problems, a texture difference can give away the side without the solver working out the shape concept, which is a known shortcut in that dataset.
-- Candidate problems with borderline labels, where a panel sits close to the concept boundary and a careful human could reasonably disagree, are dropped.
+All Bongard problems are generated with NVIDIA's Bongard-LOGO generator, released under the MIT licence [@nie2020bongardlogo; @nvlabsBongardLogoRepo], run with fresh seeds. No problem comes from the public Bongard-LOGO dataset, which may be in training data. Bongard-LOGO defines three problem types: free-form shapes, basic shapes and abstract attributes such as convexity or symmetry. Two changes were made to the generator. Stroke textures no longer differ between the two sides, removing a known shortcut in Bongard-LOGO's free-form problems where texture gives away the side. Candidate problems with borderline panels, where a careful human could reasonably disagree with the label, are discarded.
 
-**A pool, a fixed selection and rotation.** We generate a pool of 100 problems once and store it privately. A manifest of the pool is kept in the repository with the generator. Each suite version uses a fixed, stratified selection of ten problems across the three types. Later versions rotate in problems from the pool that haven't been used yet.
+A pool of 100 problems was generated once and stored privately; a manifest is kept in the repository with the generator fork. Each suite version uses a fixed selection of ten problems stratified across the three types, and later versions rotate in unused problems from the pool. Generation gives exact answers, a large pool at low cost and control over the type mix. Keeping the pool private prevents leakage into training data, and rotation means a model cannot benefit from having seen an earlier version. A fixed selection per version keeps scores comparable; sampling problems per run would add problem-to-problem variance to every comparison.
 
-**Why generate rather than draw by hand or reuse classic problems.** A generator gives exact answers, makes a large pool cheap, and lets the type mix be controlled. **Why a private pool with rotation.** Problems that are never published can't leak into training data. Rotating unused problems into each new version means a model can't benefit from having seen an earlier version's problems, and it gives us fresh problems when the current ones saturate. **Why ten fixed problems per version.** A fixed selection keeps scores comparable within a version. Ten problems, stratified by type, is enough to cover all three types while keeping the cost of a full run low. The alternative, sampling problems at random per run, would add problem-to-problem variance to every comparison.
+Bongard's original problems were tried during development and dropped. All six v1 models solved the ones tried, and Claude Sonnet 5.5 identified one by its number in Bongard's collection. This contrasts with low published scores on the same problems [@wust2024wonderland] and points to memorisation: the classic problems and their solutions are widely published, so a score on them measures recall as much as reasoning.
 
-**Classic problems were tried and dropped.** During development we tested Bongard's original problems. The ones we tried were too easy: all six v1 models solved them, and Claude Sonnet 5.5 recognised one by its number in Bongard's collection. That contrasts with the low scores on the same problems in Bongard in Wonderland [@wust2024wonderland] and points to recall: classic problems and their solutions are widely published online, so a score on them measures memory as much as reasoning.
+### 3.3 Test construction and hidden answers
 
-#### How the solver runs
+**Synthetic data.** All records, emails and contacts in the data and tool-use categories are invented for the test. Real customer data cannot be used for privacy reasons, public datasets are likely in training data, and anonymised real data carries re-identification risk and still leaks the structure of real businesses. The cost is realism, discussed in Section 7.
 
-The solver is an AI Agent node in an n8n workflow, connected to the same OpenRouter "Subject Model" node used in the other categories. The model is the only thing that changes between runs. The test workflow loads the problem panels from a Google Drive folder and passes them to the agent as images. The expected labels and the reference rule are stored in the test workflow and never reach the agent.
+**Hidden answers.** Each test is a workflow that stores its expected answers in nodes the model never sees. The model receives only the task; the workflow grades the answer and emits a structured result containing every check outcome, the points scored and, where applicable, the answer passed to the judges.
 
-**Why the AI Agent node and not n8n's first-class Agents.** We first planned to use n8n's first-class Agents, one per model. Two problems ruled them out for v1. Every v1 model accepts images through OpenRouter, but n8n's first-class Agents currently treat the OpenRouter, DeepSeek and Alibaba providers as accepting no attachments, so images never reach those models. In a live test the Agent returned "This model cannot read files of type image/png". Through an Agent, the category couldn't run on any OpenRouter model, and the DeepSeek and Qwen models would be excluded on any route. First-class Agents also add roughly 20,000 tokens of system prompt to every call, which would dominate the cost of a short Bongard task and distort the cost pillar. The AI Agent node with the shared Subject Model node passes images through and keeps cost and speed measured the same way across all three categories. Testing first-class Agents is future work, once they accept image attachments on these providers and their prompt overhead can be measured separately.
+**Business cases.** Each test is divided into business cases. In tool use a case is one lead, one refund or one ticket; in the data and Bongard categories each check is its own case. A case earns its points only if every check in it passes, and points add across cases (Section 4.1).
 
-#### The parked text variant
+### 3.4 Calibration
 
-An earlier design used business records instead of images: six records that follow a hidden rule, such as which invoices a finance team escalates, six that don't, and four to classify. It is parked for v2. It may return because it maps directly onto a common business task, applying an approval, qualification or escalation rule that nobody wrote down, and because it isolates rule induction from perception.
+A test earns its place only if it separates models. In the pilot, most low-cost models scored close to 100% on the first tool-use tests, which is saturation in miniature. Each test must now meet two conditions before a suite version is frozen: a strong reference model scores at least 90%, showing the task is solvable from what the model is given and the checks do not penalise valid answers; and low-cost models spread out rather than clustering at either end. Tests that failed the second condition were replaced with the challenge tests described in Section 3.1. Calibrating against today's models ties the suite's difficulty to them, so tests will saturate again and need replacing.
 
-### 2. Data execution and analysis
+### 3.5 Versioning
 
-The model receives 50 to 200 synthetic items shaped like the data in real n8n templates: orders, support tickets, leads. It has to compute figures, flag rows that match a condition and summarise what it finds.
+Tests are built and debugged as workflows in n8n, which also makes them easy to change. A freeze command snapshots every test workflow into a git repository and records a fingerprint for each: a SHA-256 hash of the workflow's nodes and connections, ignoring canvas positions. The set of frozen tests is a suite version. Every run records the fingerprint of the test it ran, and the runner refuses to run a test whose live fingerprint differs from the frozen one. Scores are compared only within a suite version, because a small change to one test's wording or checks can move scores by a few points; when the suite changes, models are rerun. Freezing from n8n to git keeps authoring in n8n while giving git's history and review, and content hashes catch silent edits that a manually bumped version label would miss.
 
-**Why.** This is the work people hand to a model when they would rather not write a Code node: "total the refunds by region", "which customers ordered twice this week". It tests whether a model can hold a batch of records in context and compute over it without dropping or inventing rows, a common way for models to fail in production. The batch sizes are big enough to rule out eyeballing and small enough to fit any current model's context window.
+## 4. Scoring
 
-After calibration (see *Calibration* below) the category includes harder challenge tests: reconciling a payout report against orders, refunds and fees (payout-reconciliation); computing support response times in business hours across three time zones, with holidays (sla-business-hours); and replaying an inventory ledger to find the true stock position (inventory-ledger-replay). Each has a single right answer that takes several dependent steps to reach, where an early slip carries through.
+### 4.1 Accuracy
 
-### 3. Multi-step tool use
+Wherever an answer has a right value (a total, a set of flagged rows, a tool called with the right email address) a deterministic check scores it. Deterministic checks are free, instant, reproducible and auditable. A wrong or unparseable answer scores zero on that check; a provider error scores zero on every check and is recorded as an error.
 
-The model gets a business task and a set of fake tools, such as reading an email, looking up a contact, creating a task and scheduling a meeting. It has to call the right tools, in a workable order, with the right arguments.
-
-**Why.** Agent workflows that call tools are a large and growing share of AI use in n8n, and they fail in ways single-call tests don't catch: wrong tool, right tool with a wrong argument, or a task abandoned halfway. The tools return canned data, so every run starts from the same state and the final result can be checked exactly. Real APIs would make runs depend on the state of a live system and on the network, which would make scores impossible to reproduce.
-
-The calibrated suite includes three challenge tests. In refund-desk the model works through a queue of refund requests against policy. In renewals-sweep it processes a batch of upcoming renewals. In install-reschedule it rebooks installation appointments, and one calendar hold fails partway through, so the model has to notice the failure and re-plan rather than report success.
-
-Each tool-use test contains several business cases: one lead, one refund, one ticket. Scoring is all-or-nothing per case, explained under *Deterministic checks first*.
-
-## How tests are written
-
-### Synthetic data
-
-In the data and tool-use categories, all records, emails and contacts are invented for the test. Bongard problems are generated (see above).
-
-**Why.** Real customer data can't be used, for privacy reasons. Public datasets have the opposite problem: they are likely in the training data, so a model may recall answers rather than work them out. Fresh synthetic content avoids both. The alternative, anonymised real data, carries re-identification risk and still leaks the structure of real customers' businesses. The cost of synthetic data is realism: invented records are cleaner and more regular than real ones (see *Limits of v1*).
-
-### Hidden answers
-
-Each test is a workflow with its expected answers stored inside it, in nodes the model never sees. The model receives the task. The workflow grades the answer.
-
-### Deterministic checks first
-
-Wherever an answer has a right value (a total, a set of flagged rows, a tool called with the right email address) a plain check scores it, with no model involved. Each check carries a fixed number of points. A wrong or unparseable answer scores zero on that check and the test carries on. A provider error scores zero on every check and is recorded as an error.
-
-**Why.** Deterministic checks are free, instant, reproducible, and anyone can audit them. Model judges cost money, drift when the judge model changes, and carry known biases (see *The judge panel*).
-
-**Why partial credit across cases, but all-or-nothing within a case.** Each test is split into business cases: in tool use, one lead, one refund or one ticket; in the data and Bongard categories, each check is its own case. A case earns its points only if every check for that case passes. Points still add up across the cases in a test.
-
-We started with partial credit per check and changed it after the pilot, for two reasons. First, a business process done almost right is still wrong: a refund issued to the right customer for the wrong amount, or a meeting booked without the invite being sent, needs a person to fix it, and scoring it at 80% overstates the model. Second, per-check credit compressed the scores. In the pilot, mid-range models landed between 90% and 100% on tool use because most checks on each case were easy, and the one hard check that separated them was a small share of the points.
-
-Zapier's AutomationBench takes the strict view further: a task counts only if every assertion passes [@zapierAutomationBenchRepo; @shepard2026automationbench]. We apply the same rule per case rather than per task. With five tests per category, whole-task pass/fail would put each category score in steps of 20 points, and one flaky check would swing the result. Per-case scoring keeps the standard that a case is either done or not, while a model that handles three of four refunds correctly still scores better than one that handles none. Every check result is stored per run, so a strict whole-task pass rate can be computed from the same data.
-
-### Calibration
-
-A test only earns its place if it tells models apart. Our first test versions were too easy: in the pilot, most cheap models scored close to 100% on tool use. This is saturation, a well-known failure mode of benchmarks. Once most models hit the ceiling, differences between them disappear into noise, and the benchmark stops answering the question it was built for. Public benchmarks such as MMLU [@hendrycks2021mmlu] and GSM8K [@cobbe2021gsm8k] saturated within a few years of release.
-
-Each test now has to pass two conditions:
-
-1. A strong reference model must score at least 90%. This shows the test is fair: the task is solvable from what the model is given, the expected answer is right, and the checks don't penalise valid answers.
-2. Cheap models should spread out, rather than cluster at the top or the bottom.
-
-Tests that failed the second condition were replaced with harder challenge tests, listed under each category above. Calibration happens before a suite version is frozen. Replacing a test after the freeze makes a new suite version (see *Versioning*).
-
-The trade-off is that calibrating against the current models ties the suite's difficulty to today's models. As models improve, tests will saturate again and need replacing in a later version.
-
-### A judge for what checks can't score, capped at 30%
-
-Some answers have no single right form, such as a stated rule or a written summary. Those go to a panel of judge models. The judge can account for at most 30% of a test's points.
-
-**Why a cap at all.** Without a judge, we could only test answers with a single right value, which would drop the rule statement and every summary. Without a cap, a test could become mostly a measure of judge opinion. At 30%, at least 70% of every test's points come from checks that give the same result on every rerun, so judge noise can move a test score by no more than 30 points and in practice moves it by far less. We considered 50%, which would allow richer open-ended tasks, and rejected it because it would make half the score depend on the least reproducible part of the pipeline.
-
-## The judge panel
-
-Judged answers are scored by three strong models, one each from Anthropic, OpenAI and Google. Each judge receives a rubric of criteria, a reference answer written with the test, and the answer under test. It scores each criterion from 0 to 3.
-
-**Why three vendors.** LLM judges are known to favour certain answers. Zheng et al. found position bias, verbosity bias and self-enhancement bias in LLM judges, while strong judges still agreed with human preferences more than 80% of the time [@zheng2023judging]. Panickssery et al. showed that models can recognise their own outputs and rate them higher [@panickssery2024self]. Averaging across vendors dilutes any single vendor's house style.
-
-**Why a judge never scores its own vendor.** Self-preference is the bias most likely to distort a leaderboard of vendors, so we remove it at the source. A model from one of the three judging vendors is scored by the other two, and every other model by all three. Those vendors' models get a two-judge mean, which is slightly noisier. We accept that over letting a judge mark its own vendor's work.
-
-**Why a reference answer and a 0 to 3 scale.** A reference anchors the judge to what the test author meant, rather than to the judge's own idea of a good answer. A coarse scale ("missing", "partial", "mostly there", "complete") gives more consistent marks than ten-point or hundred-point scales, where judges spread scores without real discrimination.
-
-**Alternatives.** A single judge is cheaper but leaves vendor bias in place. Human graders are the gold standard, but they cost too much and are too slow for scoring a model on the day it ships.
-
-## Runs and variance
-
-Each model runs each test three times. Benchm8 requests temperature 0. Where a model doesn't accept a temperature setting, as with many reasoning models, the provider default applies. The temperature used is recorded with every run.
-
-**Why three runs.** Model outputs vary between runs, even at temperature 0, because of batching and hardware nondeterminism on the provider side. One run can't separate a model's ability from luck. More runs give tighter estimates: AutomationBench 1.5 runs each task five times and scores only tasks solved on all five [@zapier2026automationbench15], and $\tau$-bench introduced pass$^k$, the chance that all $k$ trials succeed, to measure reliability [@yao2024taubench]. Three runs is a compromise between that rigour and the cost and time of scoring a new model on release day: 60 model tasks plus judge calls. Per-run results are stored, so the spread between runs is visible next to every mean.
-
-**Why temperature 0 where possible.** It lowers run-to-run variance, which matters with only three runs. The alternative is to run every model at its provider default, which is closer to how many customers use models, but would mean each model is scored under different sampling settings with more noise. Some models only accept their default, so we can't apply one setting to everyone. Recording the temperature per run shows which models ran under which setting.
-
-### Accuracy
-
-A test is split into business cases $i = 1, \dots, n$. Case $i$ is worth $P_i$ points and has a set of checks $X_i$. In run $r$ the case scores its points only if every one of its checks passes, so the check points scored are
+Let a test have business cases $i = 1, \dots, n$, where case $i$ is worth $P_i$ points and has a set of checks $X_i$. The check points scored in run $r$ are
 
 $$
-p_r = \sum_{i=1}^{n} P_i \cdot \mathbf{1}\!\left[\,\text{every check } x \in X_i \text{ passes in run } r\,\right], \qquad P = \sum_{i=1}^{n} P_i,
+p_r = \sum_{i=1}^{n} P_i \cdot \mathbf{1}\!\left[\,\text{every } x \in X_i \text{ passes in run } r\,\right], \qquad P = \sum_{i=1}^{n} P_i. \tag{1}
 $$
 
-where $\mathbf{1}[\cdot]$ is 1 when the condition holds and 0 otherwise. In the data and Bongard categories each check is its own case, so this reduces to summing the points of passed checks. Let $J$ be the judge points available (zero if the test has no judge) and $\bar{q}_r$ the judge fraction. Run accuracy is
+**Strict cases, additive tests.** Partial credit per check was used in the pilot and abandoned for two reasons. A business process done almost right is still wrong and needs a person to fix it, so scoring it at 80% overstates the model. Per-check credit also compressed scores: mid-range models landed between 90% and 100% on tool use because most checks were easy and the one discriminating check carried few points. AutomationBench applies the strict rule per task [@shepard2026automationbench]. With five tests per category, whole-task pass/fail would put category scores in steps of 20 points and let one flaky check swing a result, so Benchm8 applies it per case. A model that handles three of four refunds still outscores one that handles none, and per-check results are stored so a whole-task pass rate can be computed from the same data.
+
+**Judge panel.** Some answers have no single right form, such as a stated Bongard rule or a written summary. These are scored by three judge models, one each from Anthropic, OpenAI and Google. Each judge receives a rubric, a reference answer written with the test and the answer under test, and scores each criterion from 0 to 3. Let $J$ be the judge points available in a test (zero if it has no judged answer) and $K_r$ the eligible judges, namely the panel minus any judge from the subject model's vendor. If judge $k$ awards $s_k$ of a possible $m_k$, the judge fraction and run accuracy are
 
 $$
-a_r = \frac{p_r + \bar{q}_r \, J}{P + J}, \qquad J \le 0.3\,(P + J).
-$$
-
-The judge fraction is the mean over the eligible judges $K_r$ (the panel minus any judge from the subject model's vendor), where judge $k$ awards $s_k$ out of a possible $m_k$ (three points per rubric criterion):
-
-$$
-\bar{q}_r = \frac{1}{|K_r|} \sum_{k \in K_r} \frac{s_k}{m_k}.
-$$
-
-A model's accuracy is averaged in two steps. Within a category $g$, the category accuracy $A_g$ is the mean of $a_r$ over all runs $R_g$ of that category's tests. Overall accuracy $A$ is the mean of the three category accuracies:
-
-$$
-A_g = \frac{1}{|R_g|} \sum_{r \in R_g} a_r, \qquad A = \frac{1}{3} \sum_{g \in \{\text{bongard},\, \text{data},\, \text{tooluse}\}} A_g.
-$$
-
-Every test has three runs, so tests within a category carry equal weight, and each category counts for a third of $A$ whatever its number of tests.
-
-**Why average by category.** Bongard has ten tests and the other categories five each. A plain mean over all runs would give Bongard half the weight of $A$, so the headline would mostly reflect visual puzzles rather than the mix of jobs the suite is built around. Averaging by category ties each category's weight to a decision about what matters, not to how many tests it happens to hold, so adding tests to one category in a later version sharpens that category without tilting the overall score. The cost is that a Bongard test counts for half as much as a data or tool-use test. We accept that: Bongard has more tests because each problem carries only four labels and a judged rule, and ten problems give that category a steadier estimate.
-
-## How cost and speed are measured
-
-All models are called through OpenRouter, through the same "Subject Model" node and the same workflow around it, so differences come from the model and its provider rather than from the harness.
-
-### Cost
-
-For a run with $t_{\text{in}}$ input tokens and $t_{\text{out}}$ output tokens (reasoning tokens count as output, because providers bill them that way), at per-token prices $\pi_{\text{in}}$ and $\pi_{\text{out}}$:
-
-$$
-c_r = t_{\text{in}}\,\pi_{\text{in}} + t_{\text{out}}\,\pi_{\text{out}}.
-$$
-
-A model's cost per task $\bar{c}$ is weighted by category, like accuracy: take the mean cost per run within each category $g$, then the mean of the three category figures:
-
-$$
-\bar{c}_g = \frac{1}{|R_g|} \sum_{r \in R_g} c_r, \qquad \bar{c} = \frac{1}{3} \sum_{g} \bar{c}_g.
-$$ Prices default to the provider's listed price and are kept as editable variables.
-
-**Why editable prices.** Prices change after launch, and many teams pay negotiated rates. Keeping price separate from token counts lets anyone re-price a model without rerunning it. **Why the mean.** Cost adds up: what a team pays over a thousand runs is the mean times a thousand, so an expensive outlier run is a real cost and should count.
-
-### Speed
-
-For a run, $\tau_r$ is the sum of the execution times of every model call in the task, measured on the Subject Model node. Time spent in tools is excluded. A model's speed figure $\tilde{\tau}$ is also weighted by category: take the median run time within each category, then the mean of the three medians:
-
-$$
-\tilde{\tau}_g = \operatorname{median}_{r \in R_g} \tau_r, \qquad \tilde{\tau} = \frac{1}{3} \sum_{g} \tilde{\tau}_g.
-$$
-
-**Why weight cost and speed by category.** Accuracy, cost and speed should describe the same mix of work. Bongard has twice as many tests as the other categories, and its runs carry images, so a plain mean or median over all runs would let Bongard set half of the cost and speed figures. Weighting each category by a third keeps all three pillars on the same basis. The median is taken within a category, where runs are alike, so a slow outlier is still damped. A median across categories would instead pick out whichever category sits in the middle.
-
-**Why model time only.** Fake tools return instantly and real ones vary by service, so including tool time would measure our tools rather than the model. **Why the median.** One slow response from a congested provider can triple a mean. The median reports the typical wait a workflow sees. Artificial Analysis makes the same call, taking medians per measurement run [@aaPerformanceMethodology]. **Why not time to first token or tokens per second.** A workflow waits for the whole answer before its next node runs, so end-to-end model time is the number that affects it.
-
-## The headline score
-
-### Definitions
-
-Let $\mathrm{clamp}(x) = \min(1, \max(0, x))$. The cost score $C$ and speed score $S$ map cost and time onto 0 to 1 on a log scale between fixed anchors:
-
-$$
-C = \mathrm{clamp}\!\left(1 - \frac{\ln(\bar{c} / c_{\min})}{\ln(c_{\max} / c_{\min})}\right), \qquad c_{\min} = 0.0001 \text{ USD}, \quad c_{\max} = 1 \text{ USD},
+\bar{q}_r = \frac{1}{|K_r|} \sum_{k \in K_r} \frac{s_k}{m_k}, \tag{2}
 $$
 
 $$
-S = \mathrm{clamp}\!\left(1 - \frac{\ln(\tilde{\tau} / \tau_{\min})}{\ln(\tau_{\max} / \tau_{\min})}\right), \qquad \tau_{\min} = 0.5 \text{ s}, \quad \tau_{\max} = 120 \text{ s}.
+a_r = \frac{p_r + \bar{q}_r \, J}{P + J}, \qquad J \le 0.3\,(P + J). \tag{3}
+$$
+
+Each design element addresses a known judge weakness (Section 2.4). A panel from three vendors dilutes any single vendor's house style, following evidence that cross-family panels agree more closely with humans than a single judge [@verga2024juries]. Excluding a judge from its own vendor removes self-preference, the bias most likely to distort a leaderboard of vendors; Anthropic, OpenAI and Google models therefore receive a two-judge mean, which is slightly noisier. A reference answer anchors the judge to the test author's intent [@thakur2025judging]. The coarse four-point scale (missing, partial, mostly there, complete) is a design judgement: each level has a plain meaning, which should make marks more consistent than on a ten- or hundred-point scale, although this has not been tested for Benchm8's rubrics. The 30% cap in Eq. (3) bounds the influence of the least reproducible part of the pipeline: at least 70% of every test's points come from checks that give the same result on every rerun. A 50% cap would allow richer open-ended tasks and was rejected for that reason. In a Bongard test, the four query labels are worth 1 point each and the stated rule 1.5 points, a judge share of $1.5/5.5 \approx 27\%$. The rule is judged because labels alone are weak evidence: random guessing expects 2 of 4 label points, and correct labels with a wrong rule usually indicate luck or a shortcut.
+
+**Aggregation.** Category accuracy $A_g$ is the mean of $a_r$ over all runs $R_g$ in category $g$, and overall accuracy $A$ is the mean of the three category accuracies:
+
+$$
+A_g = \frac{1}{|R_g|} \sum_{r \in R_g} a_r, \qquad A = \frac{1}{3} \sum_{g \in \{\text{bongard},\, \text{data},\, \text{tooluse}\}} A_g. \tag{4}
+$$
+
+Every test has three runs, so tests within a category carry equal weight. Weighting categories equally prevents Bongard, with ten tests, from setting half of $A$, and ties each category's weight to a decision about what matters rather than to how many tests it holds. The cost is that one Bongard test counts half as much as one data or tool-use test; Bongard has more tests because each carries only five points, and ten give a steadier estimate.
+
+### 4.2 Cost
+
+For a run with $t_{\text{in}}$ input and $t_{\text{out}}$ output tokens, summed over every call to the model under test, at per-token prices $\pi_{\text{in}}$ and $\pi_{\text{out}}$, the cost is
+
+$$
+c_r = t_{\text{in}}\,\pi_{\text{in}} + t_{\text{out}}\,\pi_{\text{out}}. \tag{5}
+$$
+
+Reasoning tokens count as output because providers bill them that way. Cost per task is weighted by category, like accuracy:
+
+$$
+\bar{c}_g = \frac{1}{|R_g|} \sum_{r \in R_g} c_r, \qquad \bar{c} = \frac{1}{3} \sum_{g} \bar{c}_g. \tag{6}
+$$
+
+The mean is used because cost adds up: an expensive outlier run is a real cost to a team running a workflow a thousand times. Prices are stored separately from token counts, so a model can be re-priced at a negotiated rate without being rerun.
+
+### 4.3 Speed
+
+For a run, $\tau_r$ is the sum of execution times of every call to the model under test, measured on the model node; time spent in tools is excluded. The speed figure is the mean over categories of the per-category median:
+
+$$
+\tilde{\tau}_g = \operatorname{median}_{r \in R_g} \tau_r, \qquad \tilde{\tau} = \frac{1}{3} \sum_{g} \tilde{\tau}_g. \tag{7}
+$$
+
+Model time alone is measured because simulated tools return instantly and real ones vary by service. Measured time includes the serving provider's hardware and load as well as the model [@narayanan2023efficiency]; Section 7 discusses this. The median damps a single slow response from a congested provider, as in Artificial Analysis's performance methodology [@aaPerformanceMethodology]. It is taken within a category, where runs are alike, so that Bongard's image-heavy runs do not dominate. End-to-end model time is used rather than time to first token or tokens per second, because a workflow waits for the whole answer before its next node runs.
+
+### 4.4 Headline score
+
+Let $\mathrm{clamp}(x) = \min(1, \max(0, x))$. The cost score $C$ and speed score $S$ map cost and time onto $[0, 1]$ on a log scale between fixed anchors:
+
+$$
+C = \mathrm{clamp}\!\left(1 - \frac{\ln(\bar{c} / c_{\min})}{\ln(c_{\max} / c_{\min})}\right), \qquad c_{\min} = 10^{-4} \text{ USD}, \quad c_{\max} = 1 \text{ USD}, \tag{8}
+$$
+
+$$
+S = \mathrm{clamp}\!\left(1 - \frac{\ln(\tilde{\tau} / \tau_{\min})}{\ln(\tau_{\max} / \tau_{\min})}\right), \qquad \tau_{\min} = 0.5 \text{ s}, \quad \tau_{\max} = 120 \text{ s}. \tag{9}
 $$
 
 Efficiency $E$ is their mean, and the Benchm8 score $B$ scales accuracy by an efficiency multiplier with weight $w$:
 
 $$
-E = \frac{C + S}{2}, \qquad B = 100 \cdot A \cdot \bigl(1 - w + wE\bigr), \qquad w = 0.3.
+E = \frac{C + S}{2}, \qquad B = 100 \cdot A \cdot \bigl(1 - w + wE\bigr), \qquad w = 0.3. \tag{10}
 $$
 
-### Why fixed anchors
+**Fixed anchors.** Min-max scaling against the cheapest and most expensive model in the table, or relative ratings as in LMArena [@chiang2024chatbotarena], make each model's score depend on which other models are present. With fixed anchors, $C$ and $S$ depend only on the model's own cost and time, so a score published today means the same after more models are added. The cost floor of $10^{-4}$ USD per task is about a thousand tokens at 0.10 USD per million, near the cheapest current prices; the ceiling of 1 USD per task is 1,000 USD per thousand runs, beyond what most teams would pay for one automated step. The time floor of 0.5 s is near the limit set by a network round trip and a short answer; 120 s is beyond the point where a workflow behind a webhook or chat would time out. Models beyond the anchors are clamped. If prices fall far enough that most models sit at the floor, the anchors will be revised in a new suite version.
 
-The common alternative normalises each model against the cheapest and most expensive model in the table (min-max scaling), or ranks models against each other, as Elo-style arenas do. Both make a model's score depend on which other models are in the table. Add a cheaper model and every other cost score drops. With fixed anchors, $C$ and $S$ depend only on the model's own cost and time, so a score from March still means the same in June, and adding a model on release day leaves every other score unchanged.
+**Log scales.** Model prices span about four orders of magnitude. On a linear scale, every model below a few cents per task would cluster at the top. On a log scale each tenfold change moves the score equally, which matches how teams compare prices: in multiples rather than cents. The anchors also fix an exchange rate. A tenfold price cut raises $C$ by $1/4$, $E$ by $1/8$ and the multiplier by $w/8 \approx 0.04$; for a model at 80% accuracy this is worth about 3 points of $B$, the same as about 4 points of accuracy. The speed range spans $\log_{10} 240 \approx 2.4$ decades, so a decade of speed is worth about 1.7 times a decade of cost. This weighting follows from the anchors rather than from a deliberate choice; it is defensible because latency limits are usually harder than budgets.
 
-**Why these anchor values.** $c_{\min} = 0.0001$ USD per task is about a thousand tokens at 0.10 USD per million tokens, the price of the cheapest current models, and near the floor of what any task in the suite can cost. $c_{\max} = 1$ USD per task means 1,000 USD per thousand runs, past what most teams would pay for one automated step. $\tau_{\min} = 0.5$ s is close to the floor set by a network round trip and a short answer. $\tau_{\max} = 120$ s is past the point where a workflow behind a webhook or chat would time out or lose its user. Models beyond the anchors are clamped: a model cheaper than $c_{\min}$ gets no extra credit, which is fine because the difference no longer matters to anyone choosing a model. The anchors will need revisiting if prices fall far enough that most models sit at the floor. Changing them means a new suite version.
+**Multiplier rather than weighted sum.** A weighted sum such as $0.7A + 0.3E$ gives a free, instant model 30 points for answering every question wrong. The multiplier makes accuracy a precondition ($B = 0$ when $A = 0$) and lets efficiency scale the score between 70% and 100% of accuracy. Cost per correct answer, $\bar{c}/A$, was also considered; it has no place for speed and is unbounded as accuracy approaches zero.
 
-### Why log scales
-
-Model prices span about four orders of magnitude. On a linear scale, every model under a few cents per task would bunch at the top and only the expensive models would be told apart. On a log scale, each tenfold change moves the score by the same amount wherever it happens: going from 0.10 to 0.01 USD per task counts as much as going from 0.001 to 0.0001 USD. That matches how teams compare prices, in multiples rather than in cents.
-
-The anchors also set an exchange rate. The cost range spans four decades, so a tenfold price cut raises $C$ by $1/4$, $E$ by $1/8$ and the multiplier by $w/8 \approx 0.04$. The speed range spans $\log_{10} 240 \approx 2.4$ decades, so a tenfold speed-up raises the multiplier by about $0.06$. For a model at 80% accuracy, a tenfold price cut is worth about 3 Benchm8 points, the same as about 4 points of accuracy. A side effect is that a decade of speed is worth about 1.7 times a decade of cost. We think that is defensible, since latency limits are harder than budgets, but it falls out of the anchors rather than from a deliberate weighting.
-
-### Why a multiplier rather than a weighted sum
-
-A weighted sum such as $0.7A + 0.3E$ gives a free, instant model 30 points for answering every question wrong. Multiplying makes accuracy a precondition: $B = 0$ when $A = 0$, whatever the cost. Efficiency then scales the score between 70% and 100% of accuracy. We also considered cost per correct answer, $\bar{c}/A$. It has no place for speed, and it becomes unbounded as accuracy approaches zero, so one bad model can distort a chart.
-
-### Why w = 0.3
-
-The weight $w$ decides how much accuracy a cheap, fast model can give up and still tie an accurate, slow, expensive one. A model with perfect efficiency ($E = 1$) scores $100A'$, so it ties a model with accuracy $A$ and efficiency $E$ when
+**Choice of $w$.** The weight sets how much accuracy a cheap, fast model can give up and still tie an accurate, slow, expensive one. A model with $E = 1$ scores $100A'$, so it ties a model with accuracy $A$ and efficiency $E$ when
 
 $$
-A' = A\,(1 - w + wE).
+A' = A\,(1 - w + wE). \tag{11}
 $$
 
-Take $A = 0.95$ and $E = 0.1$:
+For $A = 0.95$ and $E = 0.1$, the tying accuracy $A'$ is 77.9% at $w = 0.2$, 69.4% at $w = 0.3$, 60.8% at $w = 0.4$ and 52.3% at $w = 0.5$. At $w = 0.3$ a cheap, fast model needs about 70% accuracy to tie. A model that gets three tasks in ten wrong already needs a person checking its work; at $w = 0.5$ a model that fails nearly half its tasks would tie a 95% model, and at $w = 0.2$ the score is close to an accuracy-only ranking. A higher weight suits high-volume, low-stakes steps such as message tagging. Because $w$ is published and all inputs are stored, $B$ can be recomputed with any weight.
 
-| Efficiency weight $w$ | Score of the 95% model | Accuracy a perfect-efficiency model needs to tie |
-|---|---|---|
-| 0.2 | 77.9 | 77.9% |
-| **0.3** | **69.4** | **69.4%** |
-| 0.4 | 60.8 | 60.8% |
-| 0.5 | 52.3 | 52.3% |
+**Worked example.** Table 2 applies Eqs. (8)-(10) to four hypothetical models. B and C finish within half a point: C is nine points more accurate, and B makes up the gap by being 15 times cheaper and four to five times faster. D is the most accurate and scores below both because its efficiency is close to zero. At $w = 0.5$ the order changes, which is why the three pillars are always published next to the headline.
 
-At $w = 0.3$, a cheap, fast model needs about 70% accuracy to tie. That fits business automation: a model that gets three tasks in ten wrong already needs a person checking its work, and the review time eats into its savings. At $w = 0.5$, a model that gets nearly half its tasks wrong would tie a 95% model, and few teams would trust it with invoices or customer email. At $w = 0.2$, efficiency barely registers and the score is close to an accuracy-only ranking.
+| Model | $A$ | Cost/task (USD) | Model time (s) | $C$ | $S$ | $E$ | $B$ | $B$ ($w=0.5$) |
+|---|---|----|----|---|---|---|---|----|
+| A | 0.70 | 0.0003 | 1.2 | 0.88 | 0.84 | 0.86 | 67.1 | 65.1 |
+| B | 0.82 | 0.002 | 4 | 0.67 | 0.62 | 0.65 | 73.3 | 67.6 |
+| C | 0.91 | 0.03 | 18 | 0.38 | 0.35 | 0.36 | 73.6 | 62.0 |
+| D | 0.95 | 0.40 | 90 | 0.10 | 0.05 | 0.08 | 68.7 | 51.1 |
 
-There is a case for a higher weight in high-volume, low-stakes workflows, such as tagging inbound messages, where a wrong answer costs little. The weight is a published parameter, and all inputs are stored, so anyone can recompute $B$ with a different $w$. The default stays at 0.3 because the headline should suit the typical business process, where errors cost more than tokens.
+: Worked example of the headline score for four hypothetical models ($w = 0.3$ unless stated).
 
-### Worked examples
+## 5. Experimental Setup
 
-Four hypothetical models, with $w = 0.3$:
+**Models.** Version 1 evaluates six low-cost models, chosen to keep the cost of a full run low while the method settles (Table 3). Prices are OpenRouter list prices retrieved on 17 December 2026 and stored as editable configuration.
 
-| Model | $A$ | Cost per task | Median model time | $C$ | $S$ | $E$ | $B$ | $B$ at $w = 0.5$ |
-|---|---|---|---|---|---|---|---|---|
-| A | 70% | 0.0003 USD | 1.2 s | 0.88 | 0.84 | 0.86 | 67.1 | 65.1 |
-| B | 82% | 0.002 USD | 4 s | 0.67 | 0.62 | 0.65 | 73.3 | 67.6 |
-| C | 91% | 0.03 USD | 18 s | 0.38 | 0.35 | 0.36 | 73.6 | 62.0 |
-| D | 95% | 0.40 USD | 90 s | 0.10 | 0.05 | 0.08 | 68.7 | 51.1 |
+| Model (OpenRouter ID) | Input (USD/M tokens) | Output (USD/M tokens) | Temperature |
+|--------------|-------|-------|-----|
+| anthropic/claude-haiku-5.5 | 0.10 | 0.50 | default |
+| openai/gpt-6-luna | 0.10 | 0.50 | default |
+| google/gemini-3.8-flash | 0.825 | 4.125 | 0 |
+| google/gemini-3.5-flash-lite | 0.30 | 2.50 | 0 |
+| deepseek/deepseek-v4.1-flash | 0.05 | 0.48 | 0 |
+| qwen/qwen4-35b-a3b | 0.02 | 0.15 | 0 |
 
-B and C finish within half a point of each other. C is nine points more accurate, and B makes up the gap by being 15 times cheaper and four to five times faster. D is the most accurate model and scores below both, because at 40 cents and a minute and a half per task its efficiency is close to zero. A is the cheapest and fastest, and its accuracy holds it back. At $w = 0.5$ the order changes: B leads and A moves above C. That shows how much the headline depends on $w$, and why we publish the pillars next to it. Anyone choosing a model for a specific workflow should read accuracy, cost, speed and the per-category results, not just the headline.
+: Models evaluated in v1, with OpenRouter list prices on 17 December 2026 and the sampling temperature used.
 
-## How Benchm8 relates to existing benchmarks
+**Judges.** The judge panel consists of anthropic/claude-opus-5.5, openai/gpt-6.2-sol and google/gemini-4-carbon. Haiku, GPT-6 Luna and both Gemini models are each scored by the two judges from other vendors; the DeepSeek and Qwen models are scored by all three.
 
-Benchm8 isn't the first benchmark of business tasks or of tool use, and it draws on several of the projects below. The table summarises what each measures and what it leaves open for an n8n customer.
+**Harness.** Tests run as workflows on an n8n Cloud instance. Every model is called through OpenRouter via a single shared OpenRouter chat model node, so differences come from the model and its provider rather than from the harness. Data tests call the model through n8n's Basic LLM Chain node. Bongard and tool-use tests use the AI Agent node; Bongard panels are passed as images from a Google Drive folder, and tool-use tools are n8n sub-workflows that return canned data. n8n's first-class Agents were considered and not used in v1: they currently treat the OpenRouter, DeepSeek and Alibaba providers as accepting no attachments, so images never reach the model, and they add roughly 20,000 tokens of system prompt per call, which would dominate the cost of a short task.
 
-| Benchmark or tool | What it measures | How it scores | What it doesn't answer for an n8n customer |
-|---|---|---|---|
-| Zapier AutomationBench [@shepard2026automationbench; @zapierAutomationBenchRepo] | Agents completing multi-app business workflows in a simulated company with 47 SaaS tools, across sales, marketing, operations, support, finance and HR | Deterministic checks on the final state of the simulated apps, with no LLM judge. A task counts only if every assertion passes. The official leaderboard uses a private held-out set. Version 1.5 runs each task five times and scores tasks solved on all five [@zapier2026automationbench15] | Runs in Zapier's own harness rather than n8n's nodes. Doesn't fold cost or speed into the score. Strict scoring says whether a model can run unattended, not how close it came |
-| AutomationBench-AA [@aaAutomationBenchAA] | Artificial Analysis's independent run of AutomationBench on Zapier's private held-out set (v1.0.6) | Partial credit for objectives met, zero for any guardrail violation. Part of the Intelligence Index at 5% weight [@aaIntelligenceMethodology] | Same workflows as above, so same harness gap. Cost and speed are reported separately rather than combined with accuracy |
-| Artificial Analysis Intelligence Index [@aaIntelligenceMethodology] | General capability across knowledge work, coding, science and general knowledge (v5.0.2: nine evaluations, 25% per category) | Weighted average of pass@1 scores, with repeats for some evaluations. Separately reports cost to run the index, output speed, time to first token and end-to-end time [@aaPerformanceMethodology] | Mostly not business automation. Accuracy, cost and speed are shown side by side rather than combined, so the trade-off is left to the reader |
-| Berkeley Function Calling Leaderboard, BFCL v4 [@patil2025bfcl] | Whether a model calls functions correctly, with v4 adding web search, memory and format sensitivity | Matches calls against a fixed answer key, largely by abstract syntax tree comparison | Tests the call, not the business outcome of a multi-step task. Epoch AI rated it "flawed" after finding defects in 24 of 50 sampled tasks [@epoch2026bfclreview] |
-| $\tau$-bench, Sierra [@yao2024taubench] | Agents serving a simulated user with domain tools and policy rules (retail and airline in the original) | Final database state compared with the goal state. pass$^k$ measures the chance all $k$ trials succeed | Customer-service conversations rather than back-office automation. No cost or speed |
-| LMArena, formerly Chatbot Arena [@chiang2024chatbotarena] | Which answer people prefer in blind pairwise comparisons | Bradley-Terry model fitted to votes, shown on an Elo-like scale | Preference rather than correctness. Scores are relative, so they move as models are added |
-| HELM, Stanford CRFM [@liang2023helm] | Many scenarios measured on several metrics, including accuracy, calibration, robustness and efficiency | Standardised prompts per scenario, reported per metric | Broad academic coverage rather than workflow tasks. No single trade-off score |
-| lm-evaluation-harness, EleutherAI [@biderman2024lessons; @eleutherHarnessRepo] | A framework for running hundreds of academic benchmarks, and the backend of Hugging Face's Open LLM Leaderboard | Whatever each task defines, mostly exact match or log-likelihood | A tool, not a benchmark of business work |
-| Inspect, UK AI Security Institute [@aisiInspect] | A framework for writing evaluations, including agentic and tool-use tasks, with model-graded scorers | Defined per evaluation | A tool, not a benchmark. Benchm8 could be written in Inspect, but it wouldn't run on n8n's nodes |
-| promptfoo [@promptfooAssertions] | A framework for testing prompts and applications, with deterministic assertions and model-graded rubrics | Assertions per test case, including `llm-rubric` | A tool for testing your own prompts. It doesn't publish model comparisons |
+**Sampling and runs.** Each model runs each test three times, for 360 subject runs in total (6 models $\times$ 20 tests $\times$ 3 runs) plus judge calls. Hosted models vary between runs even at temperature 0: Atil et al. observed accuracy swings of up to 15% across repeated runs [@atil2025nondeterminism], and agentic trajectories diverge within the first few percent of tokens [@bjarnason2026randomness]. Temperature 0 is still requested where the model accepts it, to reduce variance; models that reject a temperature setting, as many reasoning models do, run at the provider default. The temperature is recorded with every run. Three runs is a compromise between rigour and the cost of scoring a model on release day; AutomationBench 1.5 uses five [@zapier2026automationbench15]. Per-run results are stored so the spread is visible next to each mean.
 
-### What is distinct about Benchm8
+**Suite.** All runs use suite v1, frozen on 17 December 2026. Each run record stores the test fingerprint, token counts, model time, prices, check outcomes and judge scores, and links to the n8n execution.
 
-- **It runs inside n8n.** Every test is an n8n workflow using the same model node, AI Agent node, tool calling and data handling customers use. A failure in Benchm8 is a failure a customer would hit.
-- **It combines three pillars with fixed anchors.** Accuracy, cost and speed are reported separately and combined into one score whose cost and speed parts depend only on the model's own numbers. Adding a model doesn't move anyone else's score, unlike min-max scaling or arena ratings.
-- **It scores business cases strictly, with a capped judge.** Each case counts only if every check passes, points add across cases, deterministic checks carry at least 70% of every test, a cross-vendor panel scores the rest against a reference, and no judge scores its own vendor.
-- **It is framed around the customer's processes.** Each category maps to a job an AI step does in a workflow, and the headline is weighted for business processes, where a wrong answer usually costs more than the tokens.
+## 6. Results
 
-Benchm8 and AutomationBench answer different questions. AutomationBench asks whether an agent can finish a whole cross-app workflow without a mistake. Benchm8 asks how much a model improves the AI steps inside the workflows people already run, per dollar and per second.
+> **TODO (Oli): results land around 16:00 on 17 December 2026. Fill Table 4 from results/v1/leaderboard.json and write this section. No numbers below are real.**
 
-## Versioning
+| Model | $A_{\text{bongard}}$ | $A_{\text{data}}$ | $A_{\text{tooluse}}$ | $A$ | $\bar{c}$ (USD) | $\tilde{\tau}$ (s) | $C$ | $S$ | $E$ | $B$ |
+|--------------|-----|-----|-----|---|----|---|---|---|---|---|
+| claude-haiku-5.5 | . | . | . | . | . | . | . | . | . | . |
+| gpt-6-luna | . | . | . | . | . | . | . | . | . | . |
+| gemini-3.8-flash | . | . | . | . | . | . | . | . | . | . |
+| gemini-3.5-flash-lite | . | . | . | . | . | . | . | . | . | . |
+| deepseek-v4.1-flash | . | . | . | . | . | . | . | . | . | . |
+| qwen4-35b-a3b | . | . | . | . | . | . | . | . | . | . |
 
-Tests live as workflows in n8n, which makes them easy to build, run and inspect. It also makes them easy to change, so every score needs to record which version of each test produced it.
+: TODO. Benchm8 v1 results: category and overall accuracy, cost per task, model time, cost, speed and efficiency scores, and headline score ($w = 0.3$), each a mean over three runs.
 
-A freeze command snapshots every test workflow into a git repository and records a fingerprint for each, a hash of the test's content. The set of frozen tests is a suite version, such as v1.0. Every run records the fingerprint of the test it ran, so a run against a test edited after the freeze is visible as such.
+TODO (Oli): suggested content for the prose. (i) Ranking by $B$ and by $A$, and where they differ. (ii) Per-category spread, especially whether Bongard separates models. (iii) Run-to-run spread per model, and intervals clustered by test (Section 7). (iv) Notable failure modes, such as the failed calendar hold in the rescheduling test.
 
-Scores compare only within one suite version. A model scored on v1.0 and another scored on v1.1 don't share a table. When the suite changes, models are rerun on the new version.
+## 7. Discussion and Limitations
 
-**Why freeze from n8n to git rather than author in git.** n8n is where tests are built and debugged, and making authors edit exported JSON in git would slow test writing and invite mismatches between what runs and what is stored. Freezing gives git's history and review without moving authoring out of n8n. **Why fingerprints.** A version label alone relies on people remembering to bump it. A content hash on every run catches silent edits. **Why not compare across versions.** Even a small change to one test's wording or checks can move scores by a few points, and treating such scores as comparable would make version-to-version noise look like model progress. The alternative, keeping the suite fixed forever, would let it go stale and leak into training data.
+**Choice of pillars.** Reliability, context length and safety were considered as further pillars. Run-to-run variance is reported alongside the score rather than folded into it; context length and safety are not exercised enough by v1's tests to score fairly. A cost-accuracy Pareto frontier, as Kapoor et al. recommend [@kapoor2025agents], is a better tool for exploring trade-offs than any single number, and any fixed $w$ embeds one buyer's preferences. A single number is still what people quote, so Benchm8 publishes the pillars next to the headline and treats $w = 0.3$ as a default for business processes rather than a universal answer. The headline is sensitive to $w$ (Table 2), and readers choosing a model for a specific workflow should read the per-category accuracy, cost and speed rather than the headline alone.
 
-## Limits of v1
+**Limitations.** Version 1 is small and early, and its results should be read with these limits in mind.
 
-Version 1 is small and early. Read its results with these limits in mind:
+- *Coverage.* Twenty tests cover a slice of what people automate, and one test can move a category score. Document extraction, long-context work and multi-agent handoffs are not covered.
+- *Model selection.* Only low-cost models are evaluated; frontier models come later.
+- *Visual scope.* The Bongard category uses ten generated problems in one style (LOGO line drawings), and results may not transfer to photographs or documents. Abstract visual reasoning failures in vision-language models are mainly perceptual [@zhang2024visualdeductive], so the category may partly rank vision encoders rather than rule induction; the judged rule statement helps separate the two but does not isolate them.
+- *Synthetic data.* Invented records are cleaner and more regular than real business data, so absolute accuracy is probably higher than in production [@wu2025tablebench].
+- *In-context computation.* The data category gives the model no code tool. Customers can attach one, so the category may penalise models for a weakness that a workflow could route around.
+- *Provider routing.* OpenRouter routes each call to one of several providers, which differ in speed and occasionally in quantisation, so speed partly reflects which provider served the call [@narayanan2023efficiency]. Recording or pinning the provider would reduce this.
+- *Judge bias.* Judges may favour long answers [@dubois2024lengthcontrolled] or text that resembles their own; if self-preference follows familiarity rather than authorship [@wataoka2024selfpreference], vendor exclusion misses models trained on a judge vendor's outputs. Vendor exclusion, the 30% cap and reference answers reduce but do not remove these effects, and vendors on the panel receive a noisier two-judge mean. Judge agreement with human grades has not yet been measured.
+- *Sampling and uncertainty.* Models that reject temperature 0 run at the provider default and may vary more between runs. Nondeterminism tracks provider load [@he2025nondeterminism], so runs made close together may understate variance. Three runs give a usable mean but only a rough estimate of reliability; pass$^k$-style figures need more runs. With 20 tests, differences of a few points between models may be within noise, and intervals should be computed with methods suited to small samples and clustered by test rather than as normal-approximation error bars over all runs [@bowyer2025clt].
+- *Calibration.* Tests were calibrated against low-cost models of the kind being ranked, with no held-out slice, so difficulty is tuned to today's models; the suite will saturate and need harder tests.
+- *Harness.* First-class n8n Agents are not tested; v1 uses the AI Agent and Basic LLM Chain nodes. Tools return canned data and do not react to the model, so v1 does not test environments with reactive or shared state [@barres2026tau2bench].
 
-- Only cheap models run in v1, to keep costs down while the method settles. Frontier models come later.
-- Twenty tests across three categories cover a slice of what people automate. One test can swing a category score, and categories such as document extraction, long-context work and multi-agent handoffs aren't covered yet.
-- Bongard is image-only in v1, with ten generated problems of one style (LOGO line drawings). Results may not carry over to photos or documents.
-- Synthetic records avoid memorisation and privacy problems, but they are cleaner and more regular than real business data, so absolute accuracy is probably higher than in production.
-- OpenRouter sends each call to one of several providers hosting the model, and providers differ in speed and occasionally in quantisation. A model's speed score partly reflects which provider served it on the day. Recording the serving provider per run, or pinning providers, would reduce this.
-- Judges can favour long answers or a style close to their own. Vendor exclusion, the 30% cap and reference answers reduce this without removing it.
-- Models that don't accept temperature 0 run at the provider default and may vary more between runs.
-- The suite is calibrated against today's models, so it will saturate as models improve and need harder tests in later versions.
-- First-class n8n Agents aren't tested yet. v1 uses the AI Agent node.
-- Three runs give a usable mean but a rough estimate of reliability. Strict pass$^k$-style figures need more runs.
+**Future work.** Planned extensions are frontier models; a text variant of rule induction over business records (for example, inferring which invoices a finance team escalates), which isolates induction from perception; first-class Agents once they accept images on these providers; provider pinning; judge calibration against a human-graded sample; and confidence intervals next to every published score.
 
-## Adding a new model on release day
+## 8. Conclusion
 
-When a lab releases a model:
+Benchm8 measures what a new model does for the processes people run in n8n. It tests three jobs an AI step performs in a workflow, runs every test through the nodes customers use, scores business cases strictly with deterministic checks and a capped cross-vendor judge panel, and combines accuracy, cost and speed into a score anchored so that it does not drift as models are added. Because the anchors are fixed, a newly released model can be priced, run against the current suite version and added to the table on release day without moving any other model's score.
 
-1. Find its ID in the OpenRouter model list.
-2. Check its listed input and output prices and add them as price variables. Override them if your rate differs.
-3. Run the CLI against the current suite version with the new model ID. It runs all 20 tests three times, sends judged answers to the panel and computes the scores.
-4. Publish. The results table gains a row, and because the anchors are fixed, no other model's score moves.
+## References
 
-A full run is 60 model tasks plus judge calls for the judged tests.
+## Appendix A. Data and tool-use tests
+
+The ten Bongard tests are drawn from the private pool described in Section 3.2 and are not described individually. Expected answers are omitted for all tests.
+
+| Test | Category | Task |
+|------------|------|----------------------------|
+| campaign-stats | Data | 140 daily ad-campaign rows: compute return on ad spend per campaign, total spend and conversions, and flag campaigns whose cost per acquisition worsened |
+| crm-leads | Data | 91 CRM leads with messy duplicate emails: deduplicate, list removed records, count by source and summarise |
+| inventory-ledger-replay | Data | Replay 170 inventory events with duplicates, voids, transfers and a stock count to find the true stock position |
+| payout-reconciliation | Data | Reconcile 84 multi-currency orders against 109 processor transactions, finding missing, duplicated, mismatched and refunded payments |
+| sla-business-hours | Data | Compute support response times in business minutes across three time zones with holidays, and list SLA breaches |
+| install-reschedule | Tool use | Reschedule an installation appointment, reserving stock and holding a slot; one calendar hold fails and the model must re-plan |
+| invoice-reminders | Tool use | Draft collection reminders for overdue invoices to the right contacts, escalating enterprise accounts as tasks |
+| meeting-scheduling | Tool use | Turn an email thread into one meeting with the right attendees, covering a colleague on leave and respecting time zones |
+| refund-desk | Tool use | Work through a queue of eight refund requests against policy, issuing refunds, raising tasks or taking no action |
+| renewals-sweep | Tool use | Sweep 26 paginated subscriptions due for renewal, sending emails, raising tasks and applying price uplifts |
+
+: Data and tool-use tests in suite v1.
