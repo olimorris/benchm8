@@ -56,7 +56,8 @@ The twin is built so it can't be solved by comparing strings:
 - It names no shape, family, concept or side.
 - Panels are shuffled within each side, and figures within a panel.
 - Each stroke starts at a random joint if it's closed and runs in a random direction. The drawing doesn't change, but programs for the same figure don't match line by line.
-- Every panel has its own position, rotation and scale, so the numbers differ even where the structure is the same.
+- Every panel is jittered, so equal shapes never share exact numbers. The whole drawing gets a random rotation (0-360 degrees) and scale (0.75-1.3). Every joint moves by up to 3% of the stroke's size (2% for basic problems), and every arc's sweep changes by up to 4 degrees (3 for basic). Lines stay lines, arcs stay circular, and closed strokes stay closed. The jitter comes from the problem's seed, so it's reproducible.
+- A jittered panel has to keep its side. In abstract problems, each property in the concept (convex, crosses itself, closed, curved) must still be a clear case with the same value; otherwise the jitter is resampled. In basic problems, a left panel must stay closer to the left shape than to any right-side shape, and a right panel must stay clearly different from it. Abstract problems about symmetry stop the run, because jitter would break mirror symmetry. The jitter only affects `twin.json`: images and answers don't change.
 - `diffable()` flags any left/right pair that is at most one token edit apart. The generator re-randomises the twin up to 10 times and prints any problem that still fails.
 - Each stroke's end point is checked against the painter's turtle. The run stops if they differ by more than half a pixel.
 
