@@ -24,6 +24,17 @@ test('run record sums every Subject Model call for tokens, time and cost', () =>
   assert.ok(Math.abs(rec.costUsd! - 0.004) < 1e-12);
 });
 
+test('run record reads tokens and time from whichever subject model node the router picked', () => {
+  const ex = testExecution();
+  const rd = ex.data.resultData.runData as any;
+  rd['Subject Model (Anthropic)'] = rd['Subject Model'];
+  delete rd['Subject Model'];
+  const rec = buildRunRecord({ suite: 'v1', model: haiku, run: 1, fingerprint: '', workflowId: '', executionId: '', executionUrl: '', execution: ex, judgeScores: [] });
+  assert.equal(rec.subjectCalls, 2);
+  assert.equal(rec.promptTokens, 2500);
+  assert.equal(rec.secs, 2);
+});
+
 test('run record scores accuracy with the judges when the test has a judge block', () => {
   assert.ok(Math.abs(build(false).accuracy - 6 / 7) < 1e-9);
   const rec = build(true, [{ judgeModel: 'openai/x', total: 6, max: 9 }, { judgeModel: 'google/y', total: 9, max: 9 }]);

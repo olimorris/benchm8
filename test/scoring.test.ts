@@ -188,6 +188,14 @@ test('scoring re-prices runs from the configured prices and drops runs from a ch
   close(board.rows[0].costPerCaseUsd, 0.002);
 });
 
+test('scoring keeps runs whose fingerprint the manifest lists as still comparable', () => {
+  const subjects = [{ id: 'm', vendor: 'v', promptPrice: 1e-6, completionPrice: 1e-5, supportsTemperature: true }];
+  const manifest = { suite: 'v1', projectId: 'p', frozenAt: '', tests: [{ testId: 'tooluse-a', workflowId: 'w', name: 'n', category: 'tooluse', fingerprint: 'sha256:new', previousFingerprints: ['sha256:a'] }] };
+  const runs = [record({ runId: 'old' }), record({ runId: 'new', run: 2, fingerprint: 'sha256:new' }), record({ runId: 'stale', run: 3, fingerprint: 'sha256:other' })];
+  const board = buildLeaderboard({ suite: 'v1', runs, manifest, subjects, caseMap: {}, config });
+  assert.deepEqual(board.excludedRuns.map((e) => e.split(':')[0]), ['stale']);
+});
+
 const labels = (right: number) => [0, 1, 2, 3].map((i) => i < right);
 
 test('visual Bongard problems and their text twins count half each, however many of each there are', () => {

@@ -2,6 +2,8 @@
 
 export const RESULT_NODE = 'Benchm8 Result';
 export const SUBJECT_NODE = 'Subject Model';
+/** The OpenRouter Subject Model plus the native vendor nodes the Subject Model Router can pick instead. One of them runs per execution. */
+export const SUBJECT_NODES = [SUBJECT_NODE, 'Subject Model (Anthropic)', 'Subject Model (OpenAI)', 'Subject Model (Gemini)'];
 export const JUDGE_RESULT_NODE = 'Benchm8 Judge Result';
 export const PUBLISH_RESULT_NODE = 'Benchm8 Publish Result';
 
@@ -38,8 +40,8 @@ function findTokenUsage(value: unknown): Json | null {
   return null;
 }
 
-export function subjectUsage(execution: Json, nodeName = SUBJECT_NODE): SubjectUsage {
-  const runs: Json[] = runData(execution)[nodeName] ?? [];
+export function subjectUsage(execution: Json, nodeNames = SUBJECT_NODES): SubjectUsage {
+  const runs: Json[] = nodeNames.flatMap((n) => runData(execution)[n] ?? []);
   let ms = 0;
   let prompt = 0;
   let completion = 0;

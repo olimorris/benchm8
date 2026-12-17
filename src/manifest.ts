@@ -9,14 +9,21 @@ export interface ManifestTest {
   name: string;
   category: string;
   fingerprint: string;
+  /** Fingerprints from earlier freezes whose runs still score: the test changed in a way that keeps results comparable. */
+  previousFingerprints?: string[];
 }
 
 export interface Manifest {
   suite: string;
   projectId: string;
   frozenAt: string;
+  /** Why each re-freeze happened, oldest first. */
+  fingerprintHistory?: Array<{ frozenAt: string; change: string }>;
   tests: ManifestTest[];
 }
+
+/** Every fingerprint a test's runs may carry: the current one and any listed as still comparable. */
+export const acceptedFingerprints = (t: ManifestTest) => [t.fingerprint, ...(t.previousFingerprints ?? [])];
 
 /** testId comes from the trigger's webhook path "benchm8/<category>-<slug>". */
 export function testIdOf(workflow: Json): string {

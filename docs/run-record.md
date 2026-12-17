@@ -22,6 +22,8 @@ One file per test, `<testId>.json`, holding the workflow as `get_workflow_detail
 - `testId`: the "Benchm8 Trigger" webhook path with the leading `benchm8/` removed.
 - `category`: the part of `testId` before the first `-`.
 - `tests` is sorted by `testId`.
+- `previousFingerprints` (optional, per test): fingerprints from earlier freezes whose runs still score. Add one only when a test changed without changing what it asks or how it scores, for example new model routing.
+- `fingerprintHistory` (optional): `{ frozenAt, change }` per freeze, oldest first, saying why each re-freeze happened.
 
 ### How the fingerprint is computed
 
@@ -60,10 +62,10 @@ One JSON object per line, one line per (model, test, run). A run is written only
 | `accuracy` | number 0-1 | v1 run accuracy, `(pointsScored + f x judgePoints) / (pointsAvailable + judgePoints)`, f = mean of `total/max` over judges (0 when none); kept for reference, scoring v2 recomputes per case from `checks` |
 | `checks` | array | `checks` from "Benchm8 Result" |
 | `output` | string | `output` from "Benchm8 Result" |
-| `subjectCalls` | integer | number of "Subject Model" runs in the execution |
-| `promptTokens` | integer or null | sum over "Subject Model" runs of `tokenUsage.promptTokens` (or `tokenUsageEstimate`); null if no run reported usage |
+| `subjectCalls` | integer | number of subject model runs in the execution, over "Subject Model" (OpenRouter) and the native "Subject Model (Anthropic)", "Subject Model (OpenAI)" and "Subject Model (Gemini)" nodes the "Subject Model Router" can pick instead |
+| `promptTokens` | integer or null | sum over subject model runs of `tokenUsage.promptTokens` (or `tokenUsageEstimate`); null if no run reported usage |
 | `completionTokens` | integer or null | same for completion tokens |
-| `secs` | number | sum of "Subject Model" `executionTime` over its runs, in seconds (tool time excluded) |
+| `secs` | number | sum of subject model `executionTime` over its runs, in seconds (tool time excluded) |
 | `costUsd` | number or null | `promptTokens x promptPrice + completionTokens x completionPrice`; null when tokens are null |
 | `promptPrice` | number | USD per prompt token used (from config/models.json) |
 | `completionPrice` | number | USD per completion token used |
@@ -71,7 +73,7 @@ One JSON object per line, one line per (model, test, run). A run is written only
 
 Judges: a subject from Anthropic, OpenAI or Google is judged by the two judges from the other two vendors; any other vendor gets all three (`judgesFor()` in `src/judges.ts`).
 
-`buildRunRecord()` in `src/record.ts` builds this object from a `get_workflow_execution` payload (with `includeData: true` and `nodeNames: ["Benchm8 Result", "Subject Model"]`) and the judge scores. An external runner in this repo can call it directly:
+`buildRunRecord()` in `src/record.ts` builds this object from a `get_workflow_execution` payload (with `includeData: true` and `nodeNames: ["Benchm8 Result", ...SUBJECT_NODES]`) and the judge scores. An external runner in this repo can call it directly:
 
 ```ts
 import { buildRunRecord } from './src/record.ts';
@@ -163,7 +165,7 @@ Written by `benchm8 score` from `runs.jsonl`, `config/models.json` (prices and t
 
 - `constants`: the `scoring` section used (h per category, λ, runs per test, bootstrap resamples, seed and interval).
 - `strictDataCases`: true when every data test has a case map.
-- `excludedRuns`: runs left out because their fingerprint doesn't match the suite manifest.
+- `excludedRuns`: runs left out because their fingerprint is neither the test's `fingerprint` nor one of its `previousFingerprints` in the suite manifest.
 
 Each row, ranked by `K1000` ascending:
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JUDGE_WORKFLOW, PROJECT_ID, lookupOpenRouterModel, resultsDir, suiteDir, type ModelsConfig, type SubjectModel } from '../config.ts';
-import { JUDGE_RESULT_NODE, RESULT_NODE, SUBJECT_NODE } from '../execution.ts';
+import { JUDGE_RESULT_NODE, RESULT_NODE, SUBJECT_NODES } from '../execution.ts';
 import { judgesFor } from '../judges.ts';
 import { driftedTests, type Manifest, type ManifestTest } from '../manifest.ts';
 import type { N8nMcp } from '../mcp.ts';
@@ -68,7 +68,7 @@ export async function run(mcp: N8nMcp, config: ModelsConfig, opts: RunOptions) {
     const runId = runIdFor(opts.suite, model.id, test.testId, run);
     try {
       const executionId = await mcp.executeWebhook(test.workflowId, { model: model.id, temperature: temperatureFor(model), runId });
-      const ex = await mcp.waitForExecution(test.workflowId, executionId, [RESULT_NODE, SUBJECT_NODE]);
+      const ex = await mcp.waitForExecution(test.workflowId, executionId, [RESULT_NODE, ...SUBJECT_NODES]);
       const result = readResult(ex.execution);
       if (!result) throw new Error(`execution ${executionId} ended ${ex.status} without "${RESULT_NODE}"`);
 
