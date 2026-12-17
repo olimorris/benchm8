@@ -17,7 +17,7 @@ export interface ScoreInput {
 export interface Leaderboard {
   suite: string;
   generatedAt: string;
-  method: 'allin-cost-per-case-v2';
+  method: 'benchm8-score-v3';
   constants: ScoringConfig;
   strictDataCases: boolean;
   excludedRuns: string[];
@@ -65,7 +65,7 @@ export function buildLeaderboard(i: ScoreInput, now = new Date()): Leaderboard {
   return {
     suite: i.suite,
     generatedAt: now.toISOString(),
-    method: 'allin-cost-per-case-v2',
+    method: 'benchm8-score-v3',
     constants: i.config,
     strictDataCases: [...dataTests].every((t) => t in i.caseMap),
     excludedRuns,
@@ -95,18 +95,18 @@ export function score(suite: string): Leaderboard {
 }
 
 const pct = (x: number) => (Number.isFinite(x) ? (x * 100).toFixed(1) : '-');
-const usd = (x: number | null) => (x == null || !Number.isFinite(x) ? '-' : x < 100 ? x.toFixed(1) : Math.round(x).toString());
+const whole = (x: number | null) => (x == null || !Number.isFinite(x) ? '-' : Math.round(x).toString());
 
 export function formatTable(rows: LeaderboardRow[]): string {
   const cats = [...new Set(rows.flatMap((r) => Object.keys(r.categories)))].sort();
   const bongard = (r: LeaderboardRow, g: string) => pct(r.categories.bongard?.groups?.[g]?.accuracy ?? NaN);
   const gap = (r: LeaderboardRow) => (r.perceptionGap == null ? '-' : `${pct(r.perceptionGap)} (${pct(r.perceptionGapCI![0])} to ${pct(r.perceptionGapCI![1])})`);
-  const header = ['#', 'model', 'K/1k $', '95% CI', 'A %', ...cats.map((c) => `A ${c}`), 'visual', 'text', 'gap (95% CI)', '$/case', 'pass^3', 's/run'];
+  const header = ['#', 'model', 'score', '95% CI', 'A %', ...cats.map((c) => `A ${c}`), 'visual', 'text', 'gap (95% CI)', '$/case', 'pass^3', 's/run'];
   const body = rows.map((r) => [
     String(r.rank),
     r.model,
-    usd(r.K1000),
-    r.K1000CI ? `${usd(r.K1000CI[0])}-${usd(r.K1000CI[1])}` : '-',
+    whole(r.score),
+    r.scoreCI ? `${whole(r.scoreCI[0])} to ${whole(r.scoreCI[1])}` : '-',
     pct(r.accuracy),
     ...cats.map((c) => (c in r.categories ? pct(r.categories[c].accuracy) : '-')),
     bongard(r, 'visual'),

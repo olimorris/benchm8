@@ -1,10 +1,14 @@
 /**
- * Benchm8 scoring v2: all-in cost per business case.
+ * Benchm8 scoring v3: the Benchm8 score, on a fixed 0-1000 scale, higher is better.
  *
- * The unit on both sides is the business case. Per case, K = token cost per case + lambda x model secs per case
- * + (1 - A_case) x h, where token cost per case = run cost / cases in the test and h is the cost of a person fixing
- * one failed case. The headline is K per 1,000 business outcomes in USD, lower is better. K depends only on a model's
- * own runs and published constants, so adding a model never moves another model's numbers.
+ * The unit is the business case. Per case, K = token cost per case + lambda x model secs per case + (1 - A_case) x w,
+ * where token cost per case = run cost / cases in the test and w is the category's failure weight: a made-up number
+ * for how much one failed case matters, on the same scale as a dollar of tokens. K is a penalty, lower is better.
+ *
+ * score = 1000 x (1 - K / K_fail), where K_fail is K for a model that fails every case at zero token cost (and zero
+ * time), which is the mean of the category failure weights. 1000 = every case right at zero cost; 0 = every case wrong.
+ * Both anchors are fixed, so the score depends only on a model's own runs and published constants and adding a model
+ * never moves another model's score. Token cost can push a score below 0; that is allowed.
  */
 
 export interface JudgeScore {
@@ -42,9 +46,12 @@ export function runAccuracy(r: RunAccuracyInput): number {
 // ---------- configuration ----------
 
 export interface ScoringConfig {
-  /** h: USD cost of a person spotting and fixing one failed business case, per category. */
-  failureCostUsd: Record<string, number>;
-  /** lambda: USD per second of model time. 0 keeps speed out of K. */
+  /**
+   * w: failure weight per category, how much one failed business case counts against the score. Made-up numbers
+   * chosen to express how much a failure matters, not measured costs; one unit weighs the same as $1 of token cost.
+   */
+  failureWeights: Record<string, number>;
+  /** lambda: penalty per second of model time, on the same scale as the failure weights. 0 keeps speed out of K. */
   lambdaUsdPerSec: number;
   /** Runs expected per (model, test). Fewer marks the model incomplete; a case needs all of them to count for pass^3. */
   runsPerTest: number;
@@ -145,7 +152,7 @@ export function testCluster(testId: string, category: string): string {
 export interface GroupResult {
   accuracy: number;
   costPerCaseUsd: number;
-  K1000: number | null;
+  score: number | null;
   pass3: number;
   tests: number;
   cases: number;
@@ -156,11 +163,12 @@ export interface CategoryResult {
   costPerCaseUsd: number; // NaN when no run in the category has a cost
   secsPerCase: number;
   medianRunSecs: number;
-  K1000: number | null;
+  /** 1000 x (1 - K / w) for this category alone. */
+  score: number | null;
   pass3: number;
   tests: number;
   cases: number;
-  failureCostUsd: number;
+  failureWeight: number;
   /** Only for categories with more than one group (bongard: visual, text). */
   groups?: Record<string, GroupResult>;
 }
@@ -168,8 +176,9 @@ export interface CategoryResult {
 export interface LeaderboardRow {
   rank: number;
   model: string;
-  K1000: number | null;
-  K1000CI: [number, number] | null;
+  /** The Benchm8 score, 0-1000, higher is better; null when a category has no costed run. */
+  score: number | null;
+  scoreCI: [number, number] | null;
   accuracy: number;
   accuracyCI: [number, number];
   costPerCaseUsd: number;
@@ -246,13 +255,13 @@ interface CategoryNumbers {
 }
 
 /** Case means within each group, then the plain mean of the groups (one group outside bongard). */
-function categoryNumbers(tests: TestTotals[], h: number, lambda: number, secsPerCase: number): CategoryNumbers {
+function categoryNumbers(tests: TestTotals[], w: number, lambda: number, secsPerCase: number): CategoryNumbers {
   const speed = lambda > 0 ? lambda * secsPerCase : 0;
   const groups: CategoryNumbers['groups'] = {};
   for (const [g, ts] of groupBy(tests, (t) => t.group)) {
     const accuracy = sum(ts.map((t) => t.accSum)) / sum(ts.map((t) => t.caseRuns));
     const costPerCaseUsd = sum(ts.map((t) => t.costSum)) / sum(ts.map((t) => t.costedCaseRuns));
-    groups[g] = { accuracy, costPerCaseUsd, K: costPerCaseUsd + speed + (1 - accuracy) * h };
+    groups[g] = { accuracy, costPerCaseUsd, K: costPerCaseUsd + speed + (1 - accuracy) * w };
   }
   const gs = Object.values(groups);
   return {
@@ -272,13 +281,13 @@ const gapOf = (n: CategoryNumbers | undefined) =>
   n?.groups.visual && n.groups.text ? n.groups.visual.accuracy - n.groups.text.accuracy : NaN;
 
 /**
- * Leaderboard rows, ranked by K per 1,000 cases (lowest first; models without a K last).
+ * Leaderboard rows, ranked by score (highest first; models without a score last).
  *
  * Categories keep equal weight: within each category, accuracy, token cost and K are means per business case
  * (case-weighted across that category's tests, and within bongard across each of its visual and text groups, which
  * then count half each); the model's figures are the plain mean of the categories, so bongard, data and tooluse each
- * count a third however many tests or cases they have. With a different h per category, K is the mean of the
- * category Ks, not c + (1 - A) x h of the averaged figures.
+ * count a third however many tests or cases they have. With a different w per category, K is the mean of the
+ * category Ks, not c + (1 - A) x w of the averaged figures, and K_fail is the mean of the model's category weights.
  *
  * expectedTests: the suite's testIds (from the manifest); a test with fewer than runsPerTest runs lands in runsMissing.
  * Without it, only the tests the model has runs for are checked.
@@ -298,9 +307,9 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
     const numbers: Record<string, CategoryNumbers> = {};
     for (const cat of cats) {
       const tests = testsOf(cat);
-      const h = failureCost(config, cat);
+      const w = failureWeight(config, cat);
       fixedSecs[cat] = weightedMedian(tests.flatMap((t) => t.secsPerCase));
-      const n = (numbers[cat] = categoryNumbers(tests, h, config.lambdaUsdPerSec, fixedSecs[cat]));
+      const n = (numbers[cat] = categoryNumbers(tests, w, config.lambdaUsdPerSec, fixedSecs[cat]));
       const byGroup = groupBy(tests, (t) => t.group);
       const groups =
         byGroup.size > 1
@@ -310,7 +319,7 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
                 {
                   accuracy: n.groups[g].accuracy,
                   costPerCaseUsd: n.groups[g].costPerCaseUsd,
-                  K1000: Number.isFinite(n.groups[g].K) ? 1000 * n.groups[g].K : null,
+                  score: toScore(n.groups[g].K, w),
                   pass3: passShare(ts),
                   tests: ts.length,
                   cases: ts.flatMap((t) => t.passAll).length,
@@ -323,18 +332,20 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
         costPerCaseUsd: n.costPerCaseUsd,
         secsPerCase: fixedSecs[cat],
         medianRunSecs: median(tests.flatMap((t) => t.runSecs)),
-        K1000: Number.isFinite(n.K) ? 1000 * n.K : null,
+        score: toScore(n.K, w),
         pass3: mean([...byGroup.values()].map(passShare)),
         tests: tests.length,
         cases: tests.flatMap((t) => t.passAll).length,
-        failureCostUsd: h,
+        failureWeight: w,
         ...(groups ? { groups } : {}),
       };
     }
 
     const catValues = cats.map((c) => categories[c]);
-    const K = mean(catValues.map((c) => (c.K1000 == null ? NaN : c.K1000 / 1000)));
-    const ci = bootstrap(cats.map(testsOf), cats, config, fixedSecs, model);
+    const K = mean(cats.map((c) => numbers[c].K));
+    const kFail = mean(cats.map((c) => failureWeight(config, c)));
+    const score = toScore(K, kFail);
+    const ci = bootstrap(cats.map(testsOf), cats, config, fixedSecs, model, kFail);
     const gap = gapOf(numbers.bongard);
 
     const expected = expectedTests ?? totals.map((t) => t.totals.testId);
@@ -346,8 +357,8 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
     return {
       rank: 0,
       model,
-      K1000: Number.isFinite(K) ? 1000 * K : null,
-      K1000CI: Number.isFinite(K) ? ci.K1000 : null,
+      score,
+      scoreCI: score == null ? null : ci.score,
       accuracy: mean(catValues.map((c) => c.accuracy)),
       accuracyCI: ci.accuracy,
       costPerCaseUsd: mean(catValues.map((c) => c.costPerCaseUsd)),
@@ -365,29 +376,34 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
     } satisfies LeaderboardRow;
   });
 
-  rows.sort((a, b) => (a.K1000 ?? Infinity) - (b.K1000 ?? Infinity) || b.accuracy - a.accuracy);
+  rows.sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || b.accuracy - a.accuracy);
   rows.forEach((row, i) => (row.rank = i + 1));
   return rows;
 }
 
-export function failureCost(config: ScoringConfig, category: string): number {
-  const h = config.failureCostUsd[category] ?? config.failureCostUsd.default;
-  if (typeof h !== 'number') throw new Error(`no failure cost (h) for category "${category}" in the scoring config`);
-  return h;
+export function failureWeight(config: ScoringConfig, category: string): number {
+  const w = config.failureWeights[category] ?? config.failureWeights.default;
+  if (typeof w !== 'number' || !(w > 0)) throw new Error(`no failure weight for category "${category}" in the scoring config`);
+  return w;
+}
+
+/** 1000 x (1 - K / K_fail): 1000 at K = 0, 0 at K = K_fail, below 0 past it. Null when K is unknown. */
+export function toScore(K: number, kFail: number): number | null {
+  return Number.isFinite(K) ? 1000 * (1 - K / kFail) : null;
 }
 
 /**
- * Percentile intervals on K1000, accuracy and the perception gap, clustered: each resample draws, within every
+ * Percentile intervals on the score, accuracy and the perception gap, clustered: each resample draws, within every
  * category, as many clusters as it has, with replacement, keeping each cluster's runs together. A cluster is one test,
  * except in bongard, where a problem and its text twin form one cluster, so the gap's interval reflects the pairing.
- * A and token cost come from the same draw, so K's interval reflects their correlation. h, lambda and the speed term
+ * A and token cost come from the same draw, so the score's interval reflects their correlation. w, K_fail, lambda and the speed term
  * are held fixed. Seeded, so reproducible.
  */
-function bootstrap(testsByCat: TestTotals[][], cats: string[], config: ScoringConfig, secs: Record<string, number>, salt: string) {
+function bootstrap(testsByCat: TestTotals[][], cats: string[], config: ScoringConfig, secs: Record<string, number>, salt: string, kFail: number) {
   const { resamples, seed, ci } = config.bootstrap;
   const rand = mulberry32(seed ^ hash(salt));
   const clustersByCat = testsByCat.map((tests) => [...groupBy(tests, (t) => t.cluster).values()]);
-  const ks: number[] = [];
+  const scores: number[] = [];
   const accs: number[] = [];
   const gaps: number[] = [];
   for (let b = 0; b < resamples; b++) {
@@ -395,12 +411,12 @@ function bootstrap(testsByCat: TestTotals[][], cats: string[], config: ScoringCo
     let aSum = 0;
     clustersByCat.forEach((clusters, i) => {
       const draw = clusters.flatMap(() => clusters[Math.floor(rand() * clusters.length)]);
-      const n = categoryNumbers(draw, failureCost(config, cats[i]), config.lambdaUsdPerSec, secs[cats[i]]);
+      const n = categoryNumbers(draw, failureWeight(config, cats[i]), config.lambdaUsdPerSec, secs[cats[i]]);
       kSum += n.K;
       aSum += n.accuracy;
       if (cats[i] === 'bongard') gaps.push(gapOf(n));
     });
-    ks.push((1000 * kSum) / testsByCat.length);
+    scores.push(1000 * (1 - kSum / testsByCat.length / kFail));
     accs.push(aSum / testsByCat.length);
   }
   const lo = (1 - ci) / 2;
@@ -408,7 +424,7 @@ function bootstrap(testsByCat: TestTotals[][], cats: string[], config: ScoringCo
     const s = xs.filter(Number.isFinite).sort((a, b) => a - b);
     return [quantile(s, lo), quantile(s, 1 - lo)];
   };
-  return { K1000: interval(ks), accuracy: interval(accs), perceptionGap: interval(gaps) };
+  return { score: interval(scores), accuracy: interval(accs), perceptionGap: interval(gaps) };
 }
 
 // ---------- small helpers ----------

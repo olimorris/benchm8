@@ -159,24 +159,25 @@ Example record (pretty-printed here; in the file it is one line):
 
 ## results/<suite>/leaderboard.json
 
-Written by `benchm8 score` from `runs.jsonl`, `config/models.json` (prices and the `scoring` section) and `config/cases.json`. The raw runs are never changed, so changing a price, h, λ or a case map and scoring again re-scores everything.
+Written by `benchm8 score` from `runs.jsonl`, `config/models.json` (prices and the `scoring` section) and `config/cases.json`. The raw runs are never changed, so changing a price, a failure weight, λ or a case map and scoring again re-scores everything.
 
 `{ suite, generatedAt, method, constants, strictDataCases, excludedRuns, rows }`
 
-- `constants`: the `scoring` section used (h per category, λ, runs per test, bootstrap resamples, seed and interval).
+- `method`: `benchm8-score-v3`, the Benchm8 score on a fixed 0-1000 scale.
+- `constants`: the `scoring` section used (failure weight per category, λ, runs per test, bootstrap resamples, seed and interval). The failure weights are made-up, unitless numbers for how much one failed case matters next to $1 of token cost, not measured costs.
 - `strictDataCases`: true when every data test has a case map.
 - `excludedRuns`: runs left out, with the reason: their fingerprint is neither the test's `fingerprint` nor one of its `previousFingerprints` in the suite manifest, or they were recorded before their model's `supersededBefore.at` in `config/models.json`. A model gets `supersededBefore` when how it is called changes its results or cost (for example a new route); `benchm8 run` then runs its superseded runs again and the old records stay in `runs.jsonl`. `benchm8 publish` sends only the runs the leaderboard scored.
 
-Each row, ranked by `K1000` ascending:
+Each row, ranked by `score` descending:
 
 | field | meaning |
 |---|---|
-| `K1000`, `K1000CI` | all-in USD per 1,000 business cases, and its 95% interval; null when a category has no costed run |
+| `score`, `scoreCI` | the Benchm8 score, `1000 × (1 − K / K_fail)`, and its 95% interval; K is the mean per-case penalty (token cost + failure weight × (1 − accuracy)) over the categories, K_fail the mean of their failure weights. 1000 = every case right at zero cost, 0 = every case wrong, below 0 when token cost is extreme. Full precision here; the CLI and the sheet round to whole numbers. Null when a category has no costed run |
 | `accuracy`, `accuracyCI` | mean case accuracy over the three categories, and its 95% interval |
 | `costPerCaseUsd` | mean token cost per case (run cost / cases in the test), averaged over categories |
 | `secsPerCase`, `medianRunSecs` | median model seconds per case and per run, averaged over categories |
 | `pass3` | share of cases that pass in all three runs, averaged over categories |
-| `categories` | per category: `accuracy, costPerCaseUsd, secsPerCase, medianRunSecs, K1000, pass3, tests, cases, failureCostUsd`; bongard adds `groups.visual` and `groups.text` (`accuracy, costPerCaseUsd, K1000, pass3, tests, cases`), which count half each |
+| `categories` | per category: `accuracy, costPerCaseUsd, secsPerCase, medianRunSecs, score, pass3, tests, cases, failureWeight`, where `score` is `1000 × (1 − K / w)` for the category alone; bongard adds `groups.visual` and `groups.text` (`accuracy, costPerCaseUsd, score, pass3, tests, cases`), which count half each |
 | `perceptionGap`, `perceptionGapCI` | Bongard visual accuracy minus text-twin accuracy, and its 95% interval; null without both |
 | `runs`, `tests`, `cases` | counts behind the row |
 | `runsMissing` | tests with fewer runs than `runsPerTest`; the row is still scored |
