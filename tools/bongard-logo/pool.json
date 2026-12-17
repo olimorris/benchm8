@@ -2,1400 +2,600 @@
   {
     "id": "gen-001",
     "type": "free-form",
-    "concept": "ff_nact4",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (4 segments: line, arc, arc, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026121800,
     "driveFolderId": "1RzFut2Z3YG0YcT6WnQIlIm5bAsLh5yxl"
   },
   {
     "id": "gen-002",
     "type": "basic",
-    "concept": "bd_trans_axe",
-    "rule": "Left: every panel shows a transposed axe (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a transposed axe.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026121900,
     "driveFolderId": "1T8Kuz9S1nJ7Jmb4F69MqXcUii0apggzZ"
   },
   {
     "id": "gen-003",
     "type": "abstract",
-    "concept": "hd_convex",
-    "rule": "Left: the outline is convex (no dents). Right: the outline is concave (has at least one dent). Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026122000,
     "driveFolderId": "1QXG9_7Arxwr6CYjvSxSAoTNJHYC6oJzF"
   },
   {
     "id": "gen-004",
     "type": "free-form",
-    "concept": "ff_nact5",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (5 segments: line, line, line, line, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026122100,
     "driveFolderId": "1eAkrg_vsY_YDJX2HjwdtPZxil5gHSk_T"
   },
   {
     "id": "gen-005",
     "type": "basic",
-    "concept": "bd_asymmetric_crown",
-    "rule": "Left: every panel shows an asymmetric crown (any size or rotation). Right: other shapes from the same family (heptagon - same kind and number of strokes) that are not an asymmetric crown.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026122200,
     "driveFolderId": "1i-ZVuoh1a-w2i8-MU2nw_IJwhmbp8IPD"
   },
   {
     "id": "gen-006",
     "type": "abstract",
-    "concept": "hd_has_line_crossing",
-    "rule": "Left: the stroke crosses over itself. Right: the stroke never touches or crosses itself. Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026122300,
     "driveFolderId": "1miknhDlGPUH_6eqENtTPjL3Ih81KE6pc"
   },
   {
     "id": "gen-007",
     "type": "free-form",
-    "concept": "ff_nact6",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (6 segments: arc, arc, line, arc, arc, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026122400,
     "driveFolderId": "1lUZpVHRvZpeIqcl1w5IGZqRf9a9C7S-W"
   },
   {
     "id": "gen-008",
     "type": "basic",
-    "concept": "bd_symmetric_arrow",
-    "rule": "Left: every panel shows a symmetric arrow (any size or rotation). Right: other shapes from the same family (hexagon - same kind and number of strokes) that are not a symmetric arrow.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026122500,
     "driveFolderId": "1n-sO5dJzW4Gnr-Vx8kVtqU3mqzUrwiS2"
   },
   {
     "id": "gen-009",
     "type": "abstract",
-    "concept": "hd_closed_shape",
-    "rule": "Left: the figure is closed (the stroke ends where it started). Right: the figure is open (its two ends are clearly apart). Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026122600,
     "driveFolderId": "1qWDmnB9N-BAdgj2dT9MOxWSVsFt35Jbh"
   },
   {
     "id": "gen-010",
     "type": "free-form",
-    "concept": "ff_nact7",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (7 segments: arc, arc, arc, arc, line, line, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026122700,
     "driveFolderId": "16bJsD7w2HfDVcxfkrFeDtgMUn_ZGgtr4"
   },
   {
     "id": "gen-011",
     "type": "basic",
-    "concept": "bd_asymmetric_cup",
-    "rule": "Left: every panel shows an asymmetric cup (any size or rotation). Right: other shapes from the same family (hexagon - same kind and number of strokes) that are not an asymmetric cup.",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026122800,
     "driveFolderId": "1iqD21lXR0V5WQjFm7XUO-6QOoi0JnIqc"
   },
   {
     "id": "gen-012",
     "type": "abstract",
-    "concept": "hd_symmetric",
-    "rule": "Left: the figure is mirror-symmetric. Right: the figure has no mirror symmetry. Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026122900,
     "driveFolderId": "1YSgVukQyQhgV0sT5kqPzFKHm_iHs6uZf"
   },
   {
     "id": "gen-013",
     "type": "free-form",
-    "concept": "ff_nact8",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (8 segments: arc, arc, arc, arc, line, arc, arc, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026123000,
     "driveFolderId": "1wKeu0vZjfKljIEqYBQkQszyQi8WAwuaM"
   },
   {
     "id": "gen-014",
     "type": "basic",
-    "concept": "bd_two_symm_arcs",
-    "rule": "Left: every panel shows a two symm arcs (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a two symm arcs.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026123100,
     "driveFolderId": "1HKJ25e4PrnEWf7lw_Gu2bl1JmyEbdgsQ"
   },
   {
     "id": "gen-015",
     "type": "abstract",
-    "concept": "hd_has_curve-closed_shape",
-    "rule": "Left: both hold - the figure contains at least one curved segment, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the figure is made only of straight lines, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026123200,
     "driveFolderId": "1Rq9ez8MXTHOmWrJIbb2HdXCrRzXKnRiD"
   },
   {
     "id": "gen-016",
     "type": "free-form",
-    "concept": "ff_nact9",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (9 segments: line, line, line, line, line, line, line, arc, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026123300,
     "driveFolderId": "10zN9m4UYc_x1zAanL-Ggqb8xNDshVAf_"
   },
   {
     "id": "gen-017",
     "type": "basic",
-    "concept": "bd_trans_sharp_axe",
-    "rule": "Left: every panel shows a transposed sharp axe (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a transposed sharp axe.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026123400,
     "driveFolderId": "1Z9GCfmTpMoD1vz_W2R3gDCnx3NHEOuIk"
   },
   {
     "id": "gen-018",
     "type": "abstract",
-    "concept": "hd_symmetric-has_curve",
-    "rule": "Left: both hold - the figure is mirror-symmetric, and the figure contains at least one curved segment. Right: exactly one of the two holds (either the figure has no mirror symmetry, or the figure is made only of straight lines).",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026123500,
     "driveFolderId": "1BCLwnq1O1GOQBNX1M9uGP7vYORsPwhtc"
   },
   {
     "id": "gen-019",
     "type": "free-form",
-    "concept": "ff_nact3_3",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 3 segments: line, line, arc; B: 3 segments: line, arc, line), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026123600,
     "driveFolderId": "1pD2hCzMKWe7Logb-SucBf9LQxFscT9k9"
   },
   {
     "id": "gen-020",
     "type": "basic",
-    "concept": "bd_band_four_arcs",
-    "rule": "Left: every panel shows a band four arcs (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a band four arcs.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026123700,
     "driveFolderId": "1z5TnSL14Nn__mRUWHnXaBJ4Ytn6KTf6K"
   },
   {
     "id": "gen-021",
     "type": "abstract",
-    "concept": "hd_symmetric-has_curve",
-    "rule": "Left: both hold - the figure is mirror-symmetric, and the figure contains at least one curved segment. Right: exactly one of the two holds (either the figure has no mirror symmetry, or the figure is made only of straight lines).",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026123801,
     "driveFolderId": "1kZpBnAv5ft7jp0t_AJiMc6C1dpnlRn5B"
   },
   {
     "id": "gen-022",
     "type": "free-form",
-    "concept": "ff_nact2_5",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 2 segments: line, line; B: 5 segments: arc, arc, arc, arc, arc), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026123900,
     "driveFolderId": "12KJNLpo83e4_maUrkSon7rLb93yd16Fe"
   },
   {
     "id": "gen-023",
     "type": "basic",
-    "concept": "bd_equilateral_traingle",
-    "rule": "Left: every panel shows an equilateral triangle (any size or rotation). Right: other shapes from the same family (triangle - same kind and number of strokes) that are not an equilateral triangle.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026124000,
     "driveFolderId": "1PBu9aQvvAd_ZiMfWehYAYy7g9BOPqckg"
   },
   {
     "id": "gen-024",
     "type": "abstract",
-    "concept": "hd_symmetric-closed_shape",
-    "rule": "Left: both hold - the figure is mirror-symmetric, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the figure has no mirror symmetry, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026124100,
     "driveFolderId": "1qatSSbV07x664eNCXk0C3jDdLCpt6FQ4"
   },
   {
     "id": "gen-025",
     "type": "free-form",
-    "concept": "ff_nact3_4",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 3 segments: arc, arc, line; B: 4 segments: line, line, line, line), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026124200,
     "driveFolderId": "10qJBYyKIUXIEbdj6M701nnU8r8GgnfA8"
   },
   {
     "id": "gen-026",
     "type": "basic",
-    "concept": "bd_asymmetric_house",
-    "rule": "Left: every panel shows an asymmetric house (any size or rotation). Right: other shapes from the same family (pentagon - same kind and number of strokes) that are not an asymmetric house.",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026124300,
     "driveFolderId": "1ZYbQnBQUmAcolFBawlgQRGMlANWnkS04"
   },
   {
     "id": "gen-027",
     "type": "abstract",
-    "concept": "hd_convex",
-    "rule": "Left: the outline is convex (no dents). Right: the outline is concave (has at least one dent). Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026124400,
     "driveFolderId": "12gUm28iMfFyaqFubgQ1zz8dxjuJO0KFo"
   },
   {
     "id": "gen-028",
     "type": "free-form",
-    "concept": "ff_nact3_5",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 3 segments: line, line, arc; B: 5 segments: arc, arc, line, line, arc), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026124500,
     "driveFolderId": "1qzmrLhZBnh_QBuczAlLAb2Mj1ET0uG31"
   },
   {
     "id": "gen-029",
     "type": "basic",
-    "concept": "bd_zero_symm_bridge",
-    "rule": "Left: every panel shows a zero symm bridge (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a zero symm bridge.",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026124600,
     "driveFolderId": "189MUTudqAqxt0gqUMSPFIzqEBTO8GrpB"
   },
   {
     "id": "gen-030",
     "type": "abstract",
-    "concept": "hd_has_line_crossing",
-    "rule": "Left: the stroke crosses over itself. Right: the stroke never touches or crosses itself. Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026124700,
     "driveFolderId": "1iPQAZfaomlrYr-4fdU29a1rwJSV6IMTu"
   },
   {
     "id": "gen-031",
     "type": "free-form",
-    "concept": "ff_nact4_4",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 4 segments: arc, arc, arc, arc; B: 4 segments: arc, arc, arc, arc), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026124800,
     "driveFolderId": "145JhBq8Jpu94PXP2ow-zluIPpgjoF7qq"
   },
   {
     "id": "gen-032",
     "type": "basic",
-    "concept": "bd_asymmetric_moth",
-    "rule": "Left: every panel shows an asymmetric moth (any size or rotation). Right: other shapes from the same family (pentagon - same kind and number of strokes) that are not an asymmetric moth.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026124900,
     "driveFolderId": "1LDUF2V86taZP1aNhV2BYk7l4H-aPh3n9"
   },
   {
     "id": "gen-033",
     "type": "abstract",
-    "concept": "hd_closed_shape",
-    "rule": "Left: the figure is closed (the stroke ends where it started). Right: the figure is open (its two ends are clearly apart). Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026125000,
     "driveFolderId": "1i2jSPJYgEd3GgjYNHwgpOoSPOFtKMqig"
   },
   {
     "id": "gen-034",
     "type": "free-form",
-    "concept": "ff_nact4_5",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 4 segments: arc, arc, line, line; B: 5 segments: line, arc, line, line, line), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026125100,
     "driveFolderId": "1GoI3qVeHahTJRRHdiSgVj4hTRXTffenT"
   },
   {
     "id": "gen-035",
     "type": "basic",
-    "concept": "bd_irregular_heptagon",
-    "rule": "Left: every panel shows an irregular heptagon (any size or rotation). Right: other shapes from the same family (heptagon - same kind and number of strokes) that are not an irregular heptagon.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026125200,
     "driveFolderId": "1B31C0GbCMXjS7TL5j4kWWzZctht9Pb-Y"
   },
   {
     "id": "gen-036",
     "type": "abstract",
-    "concept": "hd_symmetric",
-    "rule": "Left: the figure is mirror-symmetric. Right: the figure has no mirror symmetry. Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026125300,
     "driveFolderId": "1vojsm2vewubK-frF6UsEYZm7dwq1axN-"
   },
   {
     "id": "gen-037",
     "type": "free-form",
-    "concept": "ff_nact4",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (4 segments: arc, line, line, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026125400,
     "driveFolderId": "1KkL3C0RmplkdHuZpQlEQF9bST7BNDDp_"
   },
   {
     "id": "gen-038",
     "type": "basic",
-    "concept": "bd_acute_nonequi_triangle",
-    "rule": "Left: every panel shows an acute non-equicrural triangle (any size or rotation). Right: other shapes from the same family (triangle - same kind and number of strokes) that are not an acute non-equicrural triangle.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026125500,
     "driveFolderId": "13mFwvEp8brKUqEhedDwJPxguZ0yhCdPt"
   },
   {
     "id": "gen-039",
     "type": "abstract",
-    "concept": "hd_has_curve-closed_shape",
-    "rule": "Left: both hold - the figure contains at least one curved segment, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the figure is made only of straight lines, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026125600,
     "driveFolderId": "1Qkx3CAnJsiqEj2x7gdWV-3HGMRL-1Po1"
   },
   {
     "id": "gen-040",
     "type": "free-form",
-    "concept": "ff_nact5",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (5 segments: line, line, line, arc, line), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026125700,
     "driveFolderId": "1byxBVCUBk6EttQUajnvLl7vIBqha-CkK"
   },
   {
     "id": "gen-041",
     "type": "basic",
-    "concept": "bd_regular_heptagon",
-    "rule": "Left: every panel shows a regular heptagon (any size or rotation). Right: other shapes from the same family (heptagon - same kind and number of strokes) that are not a regular heptagon.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026125800,
     "driveFolderId": "1IHmTWDZiMK2cCzuxYbbt921nSUj_Daw0"
   },
   {
     "id": "gen-042",
     "type": "abstract",
-    "concept": "hd_symmetric-has_curve",
-    "rule": "Left: both hold - the figure is mirror-symmetric, and the figure contains at least one curved segment. Right: exactly one of the two holds (either the figure has no mirror symmetry, or the figure is made only of straight lines).",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026125900,
     "driveFolderId": "1jt5WnHcVCab0N9Ya6D46JNeMaHGAeBvT"
   },
   {
     "id": "gen-043",
     "type": "free-form",
-    "concept": "ff_nact6",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (6 segments: arc, arc, line, line, line, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026126000,
     "driveFolderId": "1RJEoSVmcQXTczpgHORn9YRvD2d-SARv-"
   },
   {
     "id": "gen-044",
     "type": "basic",
-    "concept": "bd_symmetric_house",
-    "rule": "Left: every panel shows a symmetric house (any size or rotation). Right: other shapes from the same family (pentagon - same kind and number of strokes) that are not a symmetric house.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026126100,
     "driveFolderId": "1z9axuNAyRu0niPsUBdURaH3dFe378kyI"
   },
   {
     "id": "gen-045",
     "type": "abstract",
-    "concept": "hd_has_line_crossing-closed_shape",
-    "rule": "Left: both hold - the stroke crosses over itself, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the stroke never touches or crosses itself, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026126200,
     "driveFolderId": "1KZNK9LFxaW2_W-wxN9nCc_Dp6FN8TWXK"
   },
   {
     "id": "gen-046",
     "type": "free-form",
-    "concept": "ff_nact7",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (7 segments: arc, arc, arc, line, line, line, line), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026126300,
     "driveFolderId": "1TsM8TDdpw9az0451l_E6vItquUMQ35JP"
   },
   {
     "id": "gen-047",
     "type": "basic",
-    "concept": "bd_symmetric_mouth",
-    "rule": "Left: every panel shows a symmetric mouth (any size or rotation). Right: other shapes from the same family (heptagon - same kind and number of strokes) that are not a symmetric mouth.",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026126400,
     "driveFolderId": "1xmi2XaW_sPyP2WBg8uquNc6qUV_BSNCK"
   },
   {
     "id": "gen-048",
     "type": "abstract",
-    "concept": "hd_symmetric-closed_shape",
-    "rule": "Left: both hold - the figure is mirror-symmetric, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the figure has no mirror symmetry, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026126500,
     "driveFolderId": "1C5oQYMuf1MKPH8Fh2lmRwAVfr0P7NElx"
   },
   {
     "id": "gen-049",
     "type": "free-form",
-    "concept": "ff_nact8",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (8 segments: line, line, line, line, line, arc, arc, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026126600,
     "driveFolderId": "1tt7i41CvImcQqSmc_4-wYHp-KgFhuqUX"
   },
   {
     "id": "gen-050",
     "type": "basic",
-    "concept": "bd_symm_trans_band",
-    "rule": "Left: every panel shows a symm transposed band (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a symm transposed band.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026126700,
     "driveFolderId": "181I1187HiPseh7Ms3NvnG81NF8AwIJ5s"
   },
   {
     "id": "gen-051",
     "type": "abstract",
-    "concept": "hd_convex",
-    "rule": "Left: the outline is convex (no dents). Right: the outline is concave (has at least one dent). Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026126800,
     "driveFolderId": "1aJOoi2l-wQB6KKtGZP01qWEmPG5sIAWu"
   },
   {
     "id": "gen-052",
     "type": "free-form",
-    "concept": "ff_nact9",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (9 segments: arc, arc, line, line, line, line, arc, line, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026126900,
     "driveFolderId": "14JfKeCkwz-2iBp04lDJw-sFLVEv4l01P"
   },
   {
     "id": "gen-053",
     "type": "basic",
-    "concept": "bd_scissor",
-    "rule": "Left: every panel shows a scissor (any size or rotation). Right: other shapes from the same family (arc - same kind and number of strokes) that are not a scissor.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026127000,
     "driveFolderId": "1z4xSMwvXi3_vMMgRRVUQCkZf_RiD_ADZ"
   },
   {
     "id": "gen-054",
     "type": "abstract",
-    "concept": "hd_has_line_crossing",
-    "rule": "Left: the stroke crosses over itself. Right: the stroke never touches or crosses itself. Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026127100,
     "driveFolderId": "1n9uYgXcS7g7vqCRf-sLSsefwCNouthED"
   },
   {
     "id": "gen-055",
     "type": "free-form",
-    "concept": "ff_nact3_3",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 3 segments: line, line, line; B: 3 segments: arc, line, line), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026127200,
     "driveFolderId": "1VrupNADJFTWQYbPBuTnEH-yjl6if2sDf"
   },
   {
     "id": "gen-056",
     "type": "basic",
-    "concept": "bd_obtuse_nonisosc_trapezoid",
-    "rule": "Left: every panel shows an obtuse non-isosceles trapezoid (any size or rotation). Right: other shapes from the same family (quadrangle - same kind and number of strokes) that are not an obtuse non-isosceles trapezoid.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026127300,
     "driveFolderId": "1xftbzBp1yL6eewXz2gEiJ58NSI7KARcO"
   },
   {
     "id": "gen-057",
     "type": "abstract",
-    "concept": "hd_closed_shape",
-    "rule": "Left: the figure is closed (the stroke ends where it started). Right: the figure is open (its two ends are clearly apart). Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026127400,
     "driveFolderId": "1otTnXDV_y0uvu9svwJ2UhT4JQUNUECsk"
   },
   {
     "id": "gen-058",
     "type": "free-form",
-    "concept": "ff_nact2_5",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 2 segments: line, line; B: 5 segments: line, arc, arc, line, line), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026127500,
     "driveFolderId": "1SMPVgRozUV5LRpaqmeweujnNPT2imo_6"
   },
   {
     "id": "gen-059",
     "type": "basic",
-    "concept": "bd_quasi_sector_arc",
-    "rule": "Left: every panel shows a quasi sector arc (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a quasi sector arc.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026127600,
     "driveFolderId": "1sFmdmzHBXVx16Ba81LF-Cq86wishHTq0"
   },
   {
     "id": "gen-060",
     "type": "abstract",
-    "concept": "hd_symmetric",
-    "rule": "Left: the figure is mirror-symmetric. Right: the figure has no mirror symmetry. Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026127700,
     "driveFolderId": "1KTTGibEL1AjqPCyp0Zo0V8emahzKBNCR"
   },
   {
     "id": "gen-061",
     "type": "free-form",
-    "concept": "ff_nact3_4",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 3 segments: arc, line, line; B: 4 segments: arc, arc, arc, arc), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026127800,
     "driveFolderId": "1lScLQHpYHvU5OI_2Jkf75Dq8UfSm9Swk"
   },
   {
     "id": "gen-062",
     "type": "basic",
-    "concept": "bd_asymmetric_nose",
-    "rule": "Left: every panel shows an asymmetric nose (any size or rotation). Right: other shapes from the same family (heptagon - same kind and number of strokes) that are not an asymmetric nose.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026127900,
     "driveFolderId": "1J19dWSGqCGbHT7HgFi2wUCsepRZEUWUQ"
   },
   {
     "id": "gen-063",
     "type": "abstract",
-    "concept": "hd_has_curve-closed_shape",
-    "rule": "Left: both hold - the figure contains at least one curved segment, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the figure is made only of straight lines, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026128000,
     "driveFolderId": "16cbQ47KPSdbjI6CuWW75h8zRZFCXXBIU"
   },
   {
     "id": "gen-064",
     "type": "free-form",
-    "concept": "ff_nact3_5",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 3 segments: line, line, line; B: 5 segments: arc, arc, arc, line, line), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026128100,
     "driveFolderId": "1FOdY-_H9v-I36qKyeB0q53f8Sw4JMP4k"
   },
   {
     "id": "gen-065",
     "type": "basic",
-    "concept": "bd_symm_trap_bridge",
-    "rule": "Left: every panel shows a symm trapezoid bridge (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a symm trapezoid bridge.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026128200,
     "driveFolderId": "1HF0YbQyd5oEksD-6QEA0jj0JhQBxxs1-"
   },
   {
     "id": "gen-066",
     "type": "abstract",
-    "concept": "hd_symmetric-has_curve",
-    "rule": "Left: both hold - the figure is mirror-symmetric, and the figure contains at least one curved segment. Right: exactly one of the two holds (either the figure has no mirror symmetry, or the figure is made only of straight lines).",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026128300,
     "driveFolderId": "1bJEuAbBxeoDKFQ6cxGPxESrrAITbtFWP"
   },
   {
     "id": "gen-067",
     "type": "free-form",
-    "concept": "ff_nact4_4",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 4 segments: line, arc, arc, arc; B: 4 segments: line, line, line, arc), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026128400,
     "driveFolderId": "12N1sCyOszR9sUPZWgqGh6RdkEVWJKAan"
   },
   {
     "id": "gen-068",
     "type": "basic",
-    "concept": "bd_sector_arc",
-    "rule": "Left: every panel shows a sector arc (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a sector arc.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026128500,
     "driveFolderId": "1mAYkYVHMfi7BfI-OCPfx5_kNmIKqh7Vi"
   },
   {
     "id": "gen-069",
     "type": "abstract",
-    "concept": "hd_has_line_crossing-closed_shape",
-    "rule": "Left: both hold - the stroke crosses over itself, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the stroke never touches or crosses itself, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026128600,
     "driveFolderId": "1nUgVx7xVL54yUV-WAdPlfuS8FBq9a1Og"
   },
   {
     "id": "gen-070",
     "type": "free-form",
-    "concept": "ff_nact4_5",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 4 segments: line, line, arc, line; B: 5 segments: line, line, line, line, line), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026128700,
     "driveFolderId": "14M16LZBchcLZMQBnDkH4dDyP-XSZeMMS"
   },
   {
     "id": "gen-071",
     "type": "basic",
-    "concept": "bd_right_nose",
-    "rule": "Left: every panel shows a right nose (any size or rotation). Right: other shapes from the same family (heptagon - same kind and number of strokes) that are not a right nose.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026128800,
     "driveFolderId": "1ImANSlPA4R21Oifq-BttYsyKa8R8U-gd"
   },
   {
     "id": "gen-072",
     "type": "abstract",
-    "concept": "hd_symmetric-closed_shape",
-    "rule": "Left: both hold - the figure is mirror-symmetric, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the figure has no mirror symmetry, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026128900,
     "driveFolderId": "1fsPRiv2kRXW1nWvEmo25Yw3qxM0FfXIt"
   },
   {
     "id": "gen-073",
     "type": "free-form",
-    "concept": "ff_nact4",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (4 segments: line, line, line, line), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026129000,
     "driveFolderId": "1D7IpAnX-08bIjz-CO1hoLjdz1YC8jjAx"
   },
   {
     "id": "gen-074",
     "type": "basic",
-    "concept": "bd_acute_hexagon",
-    "rule": "Left: every panel shows an acute hexagon (any size or rotation). Right: other shapes from the same family (hexagon - same kind and number of strokes) that are not an acute hexagon.",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026129100,
     "driveFolderId": "1SUaY2nlsGbNKejOl62y2Pd-qPW38VkGQ"
   },
   {
     "id": "gen-075",
     "type": "abstract",
-    "concept": "hd_convex",
-    "rule": "Left: the outline is convex (no dents). Right: the outline is concave (has at least one dent). Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026129200,
     "driveFolderId": "1ac6tWmPd-Hugmyy4I0vz-3gR1_dsL0_W"
   },
   {
     "id": "gen-076",
     "type": "free-form",
-    "concept": "ff_nact5",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (5 segments: line, line, line, line, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026129300,
     "driveFolderId": "1TOFb2MabO-vsBArWQD67L2T0c_qUm77E"
   },
   {
     "id": "gen-077",
     "type": "basic",
-    "concept": "bd_large_union_circle",
-    "rule": "Left: every panel shows a large union of two circles (any size or rotation). Right: other shapes from the same family (arc - same kind and number of strokes) that are not a large union of two circles.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026129400,
     "driveFolderId": "1sw-pv9aXU1WUOynv1UMw-SOy-9jgvi_P"
   },
   {
     "id": "gen-078",
     "type": "abstract",
-    "concept": "hd_has_line_crossing",
-    "rule": "Left: the stroke crosses over itself. Right: the stroke never touches or crosses itself. Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026129500,
     "driveFolderId": "1ry6l5Pel7TtlvmahQn8Vl8nitVMQO3jm"
   },
   {
     "id": "gen-079",
     "type": "free-form",
-    "concept": "ff_nact6",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (6 segments: line, line, line, line, arc, line), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026129600,
     "driveFolderId": "1qLCAVbC9RCvSvfBd96gDD4L61ZibDryy"
   },
   {
     "id": "gen-080",
     "type": "basic",
-    "concept": "bd_symm_trans_turtle",
-    "rule": "Left: every panel shows a symm transposed turtle (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a symm transposed turtle.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026129700,
     "driveFolderId": "1c-h4QmjHlwQiHNtfMdreJ9u3lEi88nBr"
   },
   {
     "id": "gen-081",
     "type": "abstract",
-    "concept": "hd_closed_shape",
-    "rule": "Left: the figure is closed (the stroke ends where it started). Right: the figure is open (its two ends are clearly apart). Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026129800,
     "driveFolderId": "1kuYxQvpKhVKG1GNxP7MHvSZTpHDpqQ1G"
   },
   {
     "id": "gen-082",
     "type": "free-form",
-    "concept": "ff_nact7",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (7 segments: arc, arc, arc, arc, line, line, line), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026129900,
     "driveFolderId": "1I4vH_V0EAFCtItuDqhs1QsJkrzJIM-uf"
   },
   {
     "id": "gen-083",
     "type": "basic",
-    "concept": "bd_symmetric_clamp",
-    "rule": "Left: every panel shows a symmetric clamp (any size or rotation). Right: other shapes from the same family (heptagon - same kind and number of strokes) that are not a symmetric clamp.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026130000,
     "driveFolderId": "1s5Ees65AQBYspaXcvHkyejN7Cim5ofW9"
   },
   {
     "id": "gen-084",
     "type": "abstract",
-    "concept": "hd_symmetric",
-    "rule": "Left: the figure is mirror-symmetric. Right: the figure has no mirror symmetry. Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026130100,
     "driveFolderId": "12WXFzD3bK4NhfTS7lIwheGithP0NeaPG"
   },
   {
     "id": "gen-085",
     "type": "free-form",
-    "concept": "ff_nact8",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (8 segments: line, line, arc, arc, line, line, line, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026130200,
     "driveFolderId": "10YV1u7RgMO2zr58aP2_PhsmJyxwqwF_Q"
   },
   {
     "id": "gen-086",
     "type": "basic",
-    "concept": "bd_regular_hexagon",
-    "rule": "Left: every panel shows a regular hexagon (any size or rotation). Right: other shapes from the same family (hexagon - same kind and number of strokes) that are not a regular hexagon.",
-    "queries": [
-      "right",
-      "left",
-      "left",
-      "right"
-    ],
     "seed": 2026130300,
     "driveFolderId": "1kEjX4r0psUePgjh9RVpRNYn535GAh8yv"
   },
   {
     "id": "gen-087",
     "type": "abstract",
-    "concept": "hd_has_curve-closed_shape",
-    "rule": "Left: both hold - the figure contains at least one curved segment, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the figure is made only of straight lines, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026130400,
     "driveFolderId": "1UhdfsBiMqWMAiO9gQ8lx7vz9nc29ikXp"
   },
   {
     "id": "gen-088",
     "type": "free-form",
-    "concept": "ff_nact9",
-    "rule": "Left: every panel shows the same free-form figure drawn in one stroke (9 segments: line, line, line, line, line, line, line, arc, arc), only moved, resized or rotated. Right: near-copies of that figure with one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026130500,
     "driveFolderId": "14JrlM3Dr_4zgTp1mo9uKozUO0AbwuXbj"
   },
   {
     "id": "gen-089",
     "type": "basic",
-    "concept": "bd_symm_band",
-    "rule": "Left: every panel shows a symm band (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a symm band.",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026130600,
     "driveFolderId": "17awNPFkpU8UR0GYTRGHB1V8fXfGFQMOp"
   },
   {
     "id": "gen-090",
     "type": "abstract",
-    "concept": "hd_symmetric-has_curve",
-    "rule": "Left: both hold - the figure is mirror-symmetric, and the figure contains at least one curved segment. Right: exactly one of the two holds (either the figure has no mirror symmetry, or the figure is made only of straight lines).",
-    "queries": [
-      "right",
-      "right",
-      "left",
-      "left"
-    ],
     "seed": 2026130700,
     "driveFolderId": "1oXGl6CpuwOS16c1zDHxR19sF-p9Pysr6"
   },
   {
     "id": "gen-091",
     "type": "free-form",
-    "concept": "ff_nact3_3",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 3 segments: arc, arc, line; B: 3 segments: arc, arc, line), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026130800,
     "driveFolderId": "1tHNWA2spJkV2HF05npe8RSSxuYiAcxuz"
   },
   {
     "id": "gen-092",
     "type": "basic",
-    "concept": "bd_obtuse_equi_triangle",
-    "rule": "Left: every panel shows an obtuse equicrural triangle (any size or rotation). Right: other shapes from the same family (triangle - same kind and number of strokes) that are not an obtuse equicrural triangle.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026130900,
     "driveFolderId": "1L7zbn3JQRzyDxai0YybyoUi3Pjh-3hj3"
   },
   {
     "id": "gen-093",
     "type": "abstract",
-    "concept": "hd_has_line_crossing-closed_shape",
-    "rule": "Left: both hold - the stroke crosses over itself, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the stroke never touches or crosses itself, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026131000,
     "driveFolderId": "1c1x-zpKlXeqncO349BlnSnhD6dyBgxO7"
   },
   {
     "id": "gen-094",
     "type": "free-form",
-    "concept": "ff_nact2_5",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 2 segments: line, line; B: 5 segments: line, line, line, line, arc), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026131100,
     "driveFolderId": "1pQFS6vMOG42VQ5tHs4U4GjvJkNqXl-80"
   },
   {
     "id": "gen-095",
     "type": "basic",
-    "concept": "bd_regular_pentagon",
-    "rule": "Left: every panel shows a regular pentagon (any size or rotation). Right: other shapes from the same family (pentagon - same kind and number of strokes) that are not a regular pentagon.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026131200,
     "driveFolderId": "1VxVM8awIMlNbNEZL2L8a0mAmenP-tSjR"
   },
   {
     "id": "gen-096",
     "type": "abstract",
-    "concept": "hd_symmetric-closed_shape",
-    "rule": "Left: both hold - the figure is mirror-symmetric, and the figure is closed (the stroke ends where it started). Right: exactly one of the two holds (either the figure has no mirror symmetry, or the figure is open (its two ends are clearly apart)).",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026131300,
     "driveFolderId": "1-3DMoGsaE-UZwEWe2_aRaRnwx8zF5bNX"
   },
   {
     "id": "gen-097",
     "type": "free-form",
-    "concept": "ff_nact3_4",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 3 segments: line, line, line; B: 4 segments: line, line, line, line), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "left",
-      "right",
-      "right",
-      "left"
-    ],
     "seed": 2026131400,
     "driveFolderId": "1Eyf4Cvv5Es3AJvuYsWoItASniKBPtEKY"
   },
   {
     "id": "gen-098",
     "type": "basic",
-    "concept": "bd_symm_bridge",
-    "rule": "Left: every panel shows a symm bridge (any size or rotation). Right: other shapes from the same family (quasi_sector - same kind and number of strokes) that are not a symm bridge.",
-    "queries": [
-      "left",
-      "right",
-      "left",
-      "right"
-    ],
     "seed": 2026131500,
     "driveFolderId": "1NQ-M2W1aUiQjGRLd9kO2WpVeOdB0P_an"
   },
   {
     "id": "gen-099",
     "type": "abstract",
-    "concept": "hd_convex",
-    "rule": "Left: the outline is convex (no dents). Right: the outline is concave (has at least one dent). Which shape it is, its size and its rotation do not matter.",
-    "queries": [
-      "left",
-      "left",
-      "right",
-      "right"
-    ],
     "seed": 2026131600,
     "driveFolderId": "1lE2sBMFbdsyLUIlqW7J8iggdHV6txluj"
   },
   {
     "id": "gen-100",
     "type": "free-form",
-    "concept": "ff_nact3_5",
-    "rule": "Left: every panel shows the same pair of free-form figures (A: 3 segments: line, line, arc; B: 5 segments: line, line, arc, line, arc), only moved, resized or rotated. Right: the same pair, but one figure has one segment changed - a straight line swapped for an arc or vice versa, or a different turn angle at one joint.",
-    "queries": [
-      "right",
-      "left",
-      "right",
-      "left"
-    ],
     "seed": 2026131700,
     "driveFolderId": "1W-lJzys8ZIeR-fnM3bepZSpHNBT9S08o"
   }

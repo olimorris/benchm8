@@ -2,7 +2,7 @@
 
 Generates the pool of visual Bongard problems that the Benchm8 `bongard` tests draw from. It drives the `bongard` library from NVIDIA's [Bongard-LOGO](https://github.com/NVlabs/Bongard-LOGO) repo to sample new problems from fresh seeds. None of the 12,000 problems in the published Bongard-LOGO dataset are used.
 
-The pool lives in Google Drive at My Drive > Benchm8 > Tests > Bongard, with one folder per problem. Workflows find that folder through the n8n Variable `BENCHM8_BONGARD_FOLDER_ID`, which falls back to `19JgFE-q1JYcNTjVUXDzCwdDhVcfguQfK`. `pool.json` here is a copy of the manifest in that folder: one entry per problem with `id`, `type`, `concept`, `rule`, `queries`, `seed` and `driveFolderId`.
+The pool lives in Google Drive at My Drive > Benchm8 > Tests > Bongard, with one folder per problem. Workflows find that folder through the n8n Variable `BENCHM8_BONGARD_FOLDER_ID`, which falls back to `19JgFE-q1JYcNTjVUXDzCwdDhVcfguQfK`. `pool.json` here lists each problem's `id`, `type`, `seed` and `driveFolderId`. It leaves out the rules and answers on purpose: anything in a repo can end up in model training data, which would defeat generating fresh problems. The full manifest, with `concept`, `rule` and `queries`, stays in the Drive folder next to the problems, and the seeds regenerate everything.
 
 ## A problem
 
