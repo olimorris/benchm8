@@ -16,7 +16,7 @@ perl -0777 -ne '
   s/^## References\s*$/## References {-}\n\n::: {#refs}\n:::/m;
   s/^## Appendix ([A-Z])\. (.*)$/\\clearpage\n\n## Appendix $1: $2 {-}/mg;
   s/^(#{2,3}) [0-9]+(?:\.[0-9]+)*\.? /$1 /mg;
-  s/\n\n(?=\|[^\n]*\n\|[-|]+\|\n)/\n\n\\needspace{15\\baselineskip}\n\n/g;
+  s/\n\n(?=\|[^\n]*\n\|[-|]+\|\n)/\n\n\\needspace{24\\baselineskip}\n\n/g;
   print;
 ' whitepaper.md > .whitepaper.body.md
 pandoc --metadata-file=whitepaper.yaml --metadata-file=.whitepaper.abstract.yaml .whitepaper.body.md \

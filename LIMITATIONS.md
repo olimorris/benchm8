@@ -13,6 +13,7 @@ Things in n8n that got in the way, worked around, or changed the design. Limits 
 - **Failed model replies look like empty answers.** When OpenRouter returns `finish_reason: "error"`, the OpenRouter chat node doesn't raise an error or retry, so the agent ends silently with an empty reply. This hit Gemini 3.5 Flash Lite on every tool-use run: Google returned `MALFORMED_RESPONSE` for a broken tool call. A run that died this way can't be told apart from a model that chose to say nothing.
 - **Possible cause, not confirmed:** n8n doesn't pass Gemini's `reasoning_details` (thought signatures) back between agent turns, which may make broken tool calls more likely on Gemini 3.x.
 - **No time to first token.** Execution time per node is the only timing available, and it includes OpenRouter's provider routing and load.
+- **So speed is recorded but not scored.** Frontier models run on vendor APIs and the rest through OpenRouter, and the two routes' latency isn't comparable and varies with load, so model time stays out of the Benchm8 score (λ = 0). Scoring it is a candidate for v2.
 
 ## n8n MCP server
 
