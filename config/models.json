@@ -87,8 +87,8 @@
     }
   ],
   "scoring": {
-    "_note": "Scoring v2 (src/scoring.ts). failureCostUsd is h, the USD cost of a person fixing one failed business case, per category. lambdaUsdPerSec prices model time (0 keeps speed out of K). Edit and run `benchm8 score` again; no rerun needed.",
-    "failureCostUsd": {
+    "_note": "Scoring v3 (src/scoring.ts): Benchm8 score = 1000 x (1 - K / K_fail). failureWeights are w per category: made-up, unitless numbers for how much one failed business case matters, not measured costs; one unit weighs the same as $1 of token cost. K_fail is the mean of the weights. lambdaUsdPerSec prices model time on the same scale (0 keeps speed out of K). Edit and run `benchm8 score` again; no rerun needed.",
+    "failureWeights": {
       "bongard": 1,
       "data": 5,
       "tooluse": 5

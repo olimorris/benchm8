@@ -25,7 +25,7 @@ for r in rows:
     ax.errorbar(x, a, yerr=[[a - lo], [hi - a]], fmt="o", color="#1f3b73", ecolor="#8a9bbd",
                 elinewidth=1.2, capsize=3, markersize=6)
     dx, dy, ha, va = OFFSETS.get(name, (7, -3, "left", "top"))
-    ax.annotate(f"{name}\n${r['K1000']:,.0f} per 1k outcomes", (x, a), textcoords="offset points",
+    ax.annotate(f"{name}\nscore {r['score']:.0f}", (x, a), textcoords="offset points",
                 xytext=(dx, dy), fontsize=7.5, ha=ha, va=va)
 ax.set_xscale("log")
 ax.margins(x=0.08)

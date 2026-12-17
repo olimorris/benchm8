@@ -9,7 +9,7 @@ const close = (actual: number | null, expected: number, eps = 1e-9) =>
   assert.ok(actual != null && Math.abs(actual - expected) < eps, `${actual} != ${expected}`);
 
 const config: ScoringConfig = {
-  failureCostUsd: { bongard: 1, data: 5, tooluse: 5 },
+  failureWeights: { bongard: 1, data: 5, tooluse: 5 },
   lambdaUsdPerSec: 0,
   runsPerTest: 3,
   bootstrap: { resamples: 500, seed: 7, ci: 0.95 },
@@ -100,11 +100,12 @@ test('token cost per case is the run cost split over the cases in the test, and 
   );
   close(row.costPerCaseUsd, 0.0175);
   close(row.accuracy, 0.75);
-  close(row.K1000, 1000 * (0.0175 + 0.25 * 5));
+  close(row.score, 1000 * (1 - (0.0175 + 0.25 * 5) / 5));
 });
 
-test('each category counts a third of K and accuracy, with its own failure cost', () => {
-  // bongard: 2 problems right, h = 1; tooluse: 1 case of 1 wrong, h = 5; data: 4 cases right
+test('each category counts a third of K and accuracy, with its own failure weight', () => {
+  // bongard: 2 problems right, w = 1; tooluse: 1 case of 1 wrong, w = 5; data: 4 cases right
+  // K = 5 / 3; K_fail = (1 + 5 + 5) / 3
   const runs = [
     ...three({ testId: 'bongard-a', passed: [true, true, true, true], costUsd: 0 }),
     ...three({ testId: 'bongard-b', passed: [true, true, true, true], costUsd: 0 }),
@@ -113,8 +114,9 @@ test('each category counts a third of K and accuracy, with its own failure cost'
   ];
   const [row] = leaderboard(runs, {}, config);
   close(row.accuracy, 2 / 3);
-  close(row.K1000, (1000 * 5) / 3);
-  close(row.categories.tooluse.K1000, 5000);
+  close(row.score, 1000 * (1 - 5 / 11));
+  close(row.categories.tooluse.score, 0);
+  close(row.categories.data.score, 1000);
 });
 
 test('pass^3 counts a case only if it passes in all three runs', () => {
@@ -134,7 +136,19 @@ test('a suite test the model never ran is listed as missing', () => {
   assert.deepEqual(row.runsMissing, ['tooluse-z: 0/3 runs']);
 });
 
-test('rows rank by K, lowest first, and a model with an uncosted category has no K and ranks last', () => {
+test('the score is anchored at 1000 for all right at zero cost and 0 for all wrong, and token cost can take it below 0', () => {
+  const all = (passed: boolean, costUsd: number) => [
+    ...three({ testId: 'bongard-a', passed: labels(passed ? 4 : 0), costUsd }),
+    ...three({ testId: 'tooluse-a', passed: [passed], costUsd }),
+    ...three({ testId: 'data-a', passed: [passed], costUsd }),
+  ];
+  close(leaderboard(all(true, 0), {}, config)[0].score, 1000);
+  close(leaderboard(all(false, 0), {}, config)[0].score, 0);
+  // all right, but tokens cost $5 a case: K = 5 against K_fail = 11 / 3
+  close(leaderboard(all(true, 5), {}, config)[0].score, 1000 * (1 - 15 / 11));
+});
+
+test('rows rank by score, highest first, and a model with an uncosted category has no score and ranks last', () => {
   const rows = leaderboard(
     [
       ...three({ model: 'nocost', passed: [true], costUsd: null }),
@@ -145,13 +159,13 @@ test('rows rank by K, lowest first, and a model with an uncosted category has no
     config,
   );
   assert.deepEqual(rows.map((r) => [r.rank, r.model]), [[1, 'cheap'], [2, 'pricey'], [3, 'nocost']]);
-  assert.equal(rows[2].K1000, null);
+  assert.equal(rows[2].score, null);
   assert.equal(rows[2].costIncomplete, true);
 });
 
 test('lambda prices model seconds per case into K', () => {
   const [row] = leaderboard(three({ passed: [true, true], secs: 10, costUsd: 0 }), {}, { ...config, lambdaUsdPerSec: 0.001 });
-  close(row.K1000, 1000 * 0.001 * 5);
+  close(row.score, 1000 * (1 - (0.001 * 5) / 5));
 });
 
 const spread = (model: string) =>
@@ -159,10 +173,10 @@ const spread = (model: string) =>
 
 test('intervals come from resampling tests and contain the point estimate', () => {
   const [row] = leaderboard(spread('m'), {}, config);
-  const [lo, hi] = row.K1000CI!;
-  assert.ok(lo < row.K1000! && row.K1000! < hi, `${lo} < ${row.K1000} < ${hi}`);
+  const [lo, hi] = row.scoreCI!;
+  assert.ok(lo < row.score! && row.score! < hi, `${lo} < ${row.score} < ${hi}`);
   assert.ok(row.accuracyCI[0] < row.accuracy && row.accuracy < row.accuracyCI[1]);
-  assert.deepEqual(leaderboard(spread('m'), {}, config)[0].K1000CI, row.K1000CI, 'same seed, same interval');
+  assert.deepEqual(leaderboard(spread('m'), {}, config)[0].scoreCI, row.scoreCI, 'same seed, same interval');
 });
 
 test('adding a model never changes the numbers of models already on the board', () => {
@@ -266,4 +280,9 @@ test('publish sends Bongard visual, text and gap as their own columns', () => {
   close(flat.accuracy_bongard_text as number, 0.5);
   close(flat.perceptionGap as number, 0.5);
   assert.ok('perceptionGap_lo' in flat && 'perceptionGap_hi' in flat);
+});
+
+test('publish sends the score and its interval as whole numbers', () => {
+  const [flat] = leaderboardRows(leaderboard(spread('m'), {}, config)) as Array<Record<string, unknown>>;
+  for (const k of ['score', 'score_lo', 'score_hi', 'score_tooluse']) assert.ok(Number.isInteger(flat[k]), `${k} = ${flat[k]}`);
 });

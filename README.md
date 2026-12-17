@@ -7,7 +7,7 @@
 
 Benchm8 is an n8n benchmark for new LLMs. It answers one question for an n8n customer: how will new model X from company Y improve the business processes I run in n8n?
 
-The headline is the all-in cost per 1,000 business outcomes, in USD - lower is better. The [white paper](docs/whitepaper.md) has the full method and the results.
+The headline is the Benchm8 score, from 0 to 1000 - higher is better. The [white paper](docs/whitepaper.md) has the full method and the results.
 
 ## How it works
 
@@ -19,12 +19,21 @@ The tests cover three categories - data analysis, multi-step tool use and Bongar
 
 ## Score
 
-Every test is split into business cases, such as one refund or one invoice. For each case, Benchm8 adds two costs:
+The Benchm8 score runs from 0 to 1000, and higher is better:
 
-- What the model's tokens cost to handle the case
-- The cost of a person fixing it if the model got it wrong: $5 for a data or tool use case, $1 for a Bongard puzzle
+- 1000: every case right, at no token cost
+- 0: every case wrong
 
-The three categories count equally. A model's score depends only on its own runs, so adding a model never moves anyone else's. Because `score` works from the raw records, a change to the formula never needs a re-run. The [white paper](docs/whitepaper.md) has the maths, the 95% intervals, and the perception gap between visual and text Bongard puzzles.
+Every test is split into business cases, such as one refund or one invoice. For each case, Benchm8 adds up a penalty:
+
+- What the model's tokens cost to handle the case, in USD
+- A failure weight if the model got it wrong: 5 for a data or tool use case, 1 for a Bongard puzzle
+
+The failure weights are made-up numbers. They say how much a failure matters next to a dollar of token spend, and a data or tool use failure matters five times as much as a missed puzzle. They aren't measured costs, so the score isn't a dollar figure.
+
+The score is `1000 × (1 − K / K_fail)`. K is the model's mean penalty per case, with the three categories counting equally. K_fail is the penalty of a model that fails every case for free, which is the mean of the weights, (5 + 5 + 1) / 3. Both ends of the scale are fixed, so a model's score depends only on its own runs, and adding a model never moves anyone else's. A model whose token cost is extreme can score below 0.
+
+Token cost per case is reported in its own column, in USD. Because `score` works from the raw records, a change to the formula or the weights never needs a re-run. The [white paper](docs/whitepaper.md) has the maths, the 95% intervals, and the perception gap between visual and text Bongard puzzles.
 
 ## CLI
 
