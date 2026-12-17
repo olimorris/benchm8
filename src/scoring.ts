@@ -79,7 +79,7 @@ export interface CaseOutcome {
 
 /**
  * The business cases of one run.
- *  - bongard: the problem is one case. Labels are chance-corrected: credit = max(0, (labels right / L - 0.5) / 0.5).
+ *  - bongard: the problem is one case (a visual problem and its text twin are separate cases). Labels are chance-corrected: credit = max(0, (labels right / L - 0.5) / 0.5).
  *  - data: checks grouped by the case map (strict: a case passes only if all its checks pass); a data test missing
  *    from the map falls back to one case per check.
  *  - tooluse (and anything else): each check is already one case.
@@ -127,6 +127,30 @@ export function validateCaseMap(testId: string, checkCount: number, caseMap: Cas
 
 // ---------- aggregation ----------
 
+/**
+ * Equal-weight groups within a category. Bongard has two: the visual problems and their text twins
+ * ("bongard-text-<problem>"), so A_bongard is the mean of visual and text accuracy however many of each there are.
+ * Every other category is one group.
+ */
+export function testGroup(testId: string, category: string): string {
+  if (category !== 'bongard') return 'all';
+  return testId.startsWith('bongard-text-') ? 'text' : 'visual';
+}
+
+/** Bootstrap cluster: a Bongard problem and its text twin resample together; any other test is its own cluster. */
+export function testCluster(testId: string, category: string): string {
+  return category === 'bongard' ? testId.replace(/^bongard-(text-)?/, '') : testId;
+}
+
+export interface GroupResult {
+  accuracy: number;
+  costPerCaseUsd: number;
+  K1000: number | null;
+  pass3: number;
+  tests: number;
+  cases: number;
+}
+
 export interface CategoryResult {
   accuracy: number;
   costPerCaseUsd: number; // NaN when no run in the category has a cost
@@ -137,6 +161,8 @@ export interface CategoryResult {
   tests: number;
   cases: number;
   failureCostUsd: number;
+  /** Only for categories with more than one group (bongard: visual, text). */
+  groups?: Record<string, GroupResult>;
 }
 
 export interface LeaderboardRow {
@@ -154,6 +180,9 @@ export interface LeaderboardRow {
   tests: number;
   cases: number;
   categories: Record<string, CategoryResult>;
+  /** Bongard accuracy on the visual problems minus their text twins; null without both. CI clustered by problem. */
+  perceptionGap: number | null;
+  perceptionGapCI: [number, number] | null;
   runsMissing: string[];
   costIncomplete: boolean;
 }
@@ -161,6 +190,8 @@ export interface LeaderboardRow {
 /** One test's runs for one model, reduced to sums the category step and the bootstrap both use. */
 interface TestTotals {
   testId: string;
+  group: string;
+  cluster: string;
   accSum: number; // sum of A_case over every case in every run
   caseRuns: number; // cases x runs
   costSum: number; // sum of run costs over costed runs
@@ -171,8 +202,20 @@ interface TestTotals {
   passAll: boolean[]; // per case: passed in every run, with all runsPerTest runs present
 }
 
-function testTotals(testId: string, runs: ScorableRun[], caseMap: CaseMap, runsPerTest: number): TestTotals {
-  const t: TestTotals = { testId, accSum: 0, caseRuns: 0, costSum: 0, costedCaseRuns: 0, secsPerCase: [], runSecs: [], costIncomplete: false, passAll: [] };
+function testTotals(testId: string, category: string, runs: ScorableRun[], caseMap: CaseMap, runsPerTest: number): TestTotals {
+  const t: TestTotals = {
+    testId,
+    group: testGroup(testId, category),
+    cluster: testCluster(testId, category),
+    accSum: 0,
+    caseRuns: 0,
+    costSum: 0,
+    costedCaseRuns: 0,
+    secsPerCase: [],
+    runSecs: [],
+    costIncomplete: false,
+    passAll: [],
+  };
   const outcomes = runs.map((r) => caseOutcomes(r, caseMap));
   runs.forEach((r, k) => {
     const cases = outcomes[k];
@@ -198,24 +241,44 @@ function testTotals(testId: string, runs: ScorableRun[], caseMap: CaseMap, runsP
 interface CategoryNumbers {
   accuracy: number;
   costPerCaseUsd: number;
-  secsPerCase: number;
   K: number; // NaN when cost is unknown
+  groups: Record<string, { accuracy: number; costPerCaseUsd: number; K: number }>;
 }
 
+/** Case means within each group, then the plain mean of the groups (one group outside bongard). */
 function categoryNumbers(tests: TestTotals[], h: number, lambda: number, secsPerCase: number): CategoryNumbers {
-  const accuracy = sum(tests.map((t) => t.accSum)) / sum(tests.map((t) => t.caseRuns));
-  const costPerCaseUsd = sum(tests.map((t) => t.costSum)) / sum(tests.map((t) => t.costedCaseRuns));
   const speed = lambda > 0 ? lambda * secsPerCase : 0;
-  return { accuracy, costPerCaseUsd, secsPerCase, K: costPerCaseUsd + speed + (1 - accuracy) * h };
+  const groups: CategoryNumbers['groups'] = {};
+  for (const [g, ts] of groupBy(tests, (t) => t.group)) {
+    const accuracy = sum(ts.map((t) => t.accSum)) / sum(ts.map((t) => t.caseRuns));
+    const costPerCaseUsd = sum(ts.map((t) => t.costSum)) / sum(ts.map((t) => t.costedCaseRuns));
+    groups[g] = { accuracy, costPerCaseUsd, K: costPerCaseUsd + speed + (1 - accuracy) * h };
+  }
+  const gs = Object.values(groups);
+  return {
+    accuracy: mean(gs.map((g) => g.accuracy)),
+    costPerCaseUsd: mean(gs.map((g) => g.costPerCaseUsd)),
+    K: mean(gs.map((g) => g.K)),
+    groups,
+  };
 }
+
+const passShare = (tests: TestTotals[]) => {
+  const all = tests.flatMap((t) => t.passAll);
+  return all.filter(Boolean).length / all.length;
+};
+
+const gapOf = (n: CategoryNumbers | undefined) =>
+  n?.groups.visual && n.groups.text ? n.groups.visual.accuracy - n.groups.text.accuracy : NaN;
 
 /**
  * Leaderboard rows, ranked by K per 1,000 cases (lowest first; models without a K last).
  *
  * Categories keep equal weight: within each category, accuracy, token cost and K are means per business case
- * (case-weighted across that category's tests); the model's figures are then the plain mean of the categories,
- * so bongard, data and tooluse each count a third however many tests or cases they have. With a different h per
- * category, K is the mean of the category Ks, not c + (1 - A) x h of the averaged figures.
+ * (case-weighted across that category's tests, and within bongard across each of its visual and text groups, which
+ * then count half each); the model's figures are the plain mean of the categories, so bongard, data and tooluse each
+ * count a third however many tests or cases they have. With a different h per category, K is the mean of the
+ * category Ks, not c + (1 - A) x h of the averaged figures.
  *
  * expectedTests: the suite's testIds (from the manifest); a test with fewer than runsPerTest runs lands in runsMissing.
  * Without it, only the tests the model has runs for are checked.
@@ -224,35 +287,55 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
   const rows = [...groupBy(runs, (r) => r.model)].map(([model, modelRuns]) => {
     const totals = [...groupBy(modelRuns, (r) => r.testId)].map(([testId, rs]) => ({
       category: rs[0].category,
-      totals: testTotals(testId, rs, caseMap, config.runsPerTest),
+      totals: testTotals(testId, rs[0].category, rs, caseMap, config.runsPerTest),
     }));
     const byCategory = groupBy(totals, (t) => t.category);
     const cats = [...byCategory.keys()].sort();
+    const testsOf = (cat: string) => byCategory.get(cat)!.map((t) => t.totals);
 
     const categories: Record<string, CategoryResult> = {};
     const fixedSecs: Record<string, number> = {};
+    const numbers: Record<string, CategoryNumbers> = {};
     for (const cat of cats) {
-      const tests = byCategory.get(cat)!.map((t) => t.totals);
+      const tests = testsOf(cat);
       const h = failureCost(config, cat);
       fixedSecs[cat] = weightedMedian(tests.flatMap((t) => t.secsPerCase));
-      const n = categoryNumbers(tests, h, config.lambdaUsdPerSec, fixedSecs[cat]);
-      const passAll = tests.flatMap((t) => t.passAll);
+      const n = (numbers[cat] = categoryNumbers(tests, h, config.lambdaUsdPerSec, fixedSecs[cat]));
+      const byGroup = groupBy(tests, (t) => t.group);
+      const groups =
+        byGroup.size > 1
+          ? Object.fromEntries(
+              [...byGroup].map(([g, ts]) => [
+                g,
+                {
+                  accuracy: n.groups[g].accuracy,
+                  costPerCaseUsd: n.groups[g].costPerCaseUsd,
+                  K1000: Number.isFinite(n.groups[g].K) ? 1000 * n.groups[g].K : null,
+                  pass3: passShare(ts),
+                  tests: ts.length,
+                  cases: ts.flatMap((t) => t.passAll).length,
+                } satisfies GroupResult,
+              ]),
+            )
+          : undefined;
       categories[cat] = {
         accuracy: n.accuracy,
         costPerCaseUsd: n.costPerCaseUsd,
-        secsPerCase: n.secsPerCase,
+        secsPerCase: fixedSecs[cat],
         medianRunSecs: median(tests.flatMap((t) => t.runSecs)),
         K1000: Number.isFinite(n.K) ? 1000 * n.K : null,
-        pass3: passAll.filter(Boolean).length / passAll.length,
+        pass3: mean([...byGroup.values()].map(passShare)),
         tests: tests.length,
-        cases: passAll.length,
+        cases: tests.flatMap((t) => t.passAll).length,
         failureCostUsd: h,
+        ...(groups ? { groups } : {}),
       };
     }
 
     const catValues = cats.map((c) => categories[c]);
     const K = mean(catValues.map((c) => (c.K1000 == null ? NaN : c.K1000 / 1000)));
-    const ci = bootstrap(cats.map((c) => byCategory.get(c)!.map((t) => t.totals)), cats, config, fixedSecs, model);
+    const ci = bootstrap(cats.map(testsOf), cats, config, fixedSecs, model);
+    const gap = gapOf(numbers.bongard);
 
     const expected = expectedTests ?? totals.map((t) => t.totals.testId);
     const counts = new Map([...groupBy(modelRuns, (r) => r.testId)].map(([id, rs]) => [id, rs.length]));
@@ -275,6 +358,8 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
       tests: totals.length,
       cases: sum(catValues.map((c) => c.cases)),
       categories,
+      perceptionGap: Number.isFinite(gap) ? gap : null,
+      perceptionGapCI: Number.isFinite(gap) ? ci.perceptionGap : null,
       runsMissing,
       costIncomplete: totals.some((t) => t.totals.costIncomplete),
     } satisfies LeaderboardRow;
@@ -292,23 +377,28 @@ export function failureCost(config: ScoringConfig, category: string): number {
 }
 
 /**
- * Percentile intervals on K1000 and accuracy, clustered by test: each resample draws, within every category, as many
- * tests as it has, with replacement, keeping each test's runs together. A and token cost come from the same draw, so
- * K's interval reflects their correlation. h, lambda and the speed term are held fixed. Seeded, so reproducible.
+ * Percentile intervals on K1000, accuracy and the perception gap, clustered: each resample draws, within every
+ * category, as many clusters as it has, with replacement, keeping each cluster's runs together. A cluster is one test,
+ * except in bongard, where a problem and its text twin form one cluster, so the gap's interval reflects the pairing.
+ * A and token cost come from the same draw, so K's interval reflects their correlation. h, lambda and the speed term
+ * are held fixed. Seeded, so reproducible.
  */
 function bootstrap(testsByCat: TestTotals[][], cats: string[], config: ScoringConfig, secs: Record<string, number>, salt: string) {
   const { resamples, seed, ci } = config.bootstrap;
   const rand = mulberry32(seed ^ hash(salt));
+  const clustersByCat = testsByCat.map((tests) => [...groupBy(tests, (t) => t.cluster).values()]);
   const ks: number[] = [];
   const accs: number[] = [];
+  const gaps: number[] = [];
   for (let b = 0; b < resamples; b++) {
     let kSum = 0;
     let aSum = 0;
-    testsByCat.forEach((tests, ci_) => {
-      const draw = tests.map(() => tests[Math.floor(rand() * tests.length)]);
-      const n = categoryNumbers(draw, failureCost(config, cats[ci_]), config.lambdaUsdPerSec, secs[cats[ci_]]);
+    clustersByCat.forEach((clusters, i) => {
+      const draw = clusters.flatMap(() => clusters[Math.floor(rand() * clusters.length)]);
+      const n = categoryNumbers(draw, failureCost(config, cats[i]), config.lambdaUsdPerSec, secs[cats[i]]);
       kSum += n.K;
       aSum += n.accuracy;
+      if (cats[i] === 'bongard') gaps.push(gapOf(n));
     });
     ks.push((1000 * kSum) / testsByCat.length);
     accs.push(aSum / testsByCat.length);
@@ -318,7 +408,7 @@ function bootstrap(testsByCat: TestTotals[][], cats: string[], config: ScoringCo
     const s = xs.filter(Number.isFinite).sort((a, b) => a - b);
     return [quantile(s, lo), quantile(s, 1 - lo)];
   };
-  return { K1000: interval(ks), accuracy: interval(accs) };
+  return { K1000: interval(ks), accuracy: interval(accs), perceptionGap: interval(gaps) };
 }
 
 // ---------- small helpers ----------

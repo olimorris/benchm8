@@ -6,12 +6,14 @@ import type { LeaderboardRow } from '../scoring.ts';
 
 /** Sheets want flat rows: intervals and lists become text, each category's figures become their own columns. */
 export function leaderboardRows(rows: LeaderboardRow[]) {
-  return rows.map(({ categories, K1000CI, accuracyCI, runsMissing, ...rest }) => ({
+  return rows.map(({ categories, K1000CI, accuracyCI, perceptionGapCI, runsMissing, ...rest }) => ({
     ...rest,
     K1000_lo: K1000CI?.[0] ?? null,
     K1000_hi: K1000CI?.[1] ?? null,
     accuracy_lo: accuracyCI[0],
     accuracy_hi: accuracyCI[1],
+    perceptionGap_lo: perceptionGapCI?.[0] ?? null,
+    perceptionGap_hi: perceptionGapCI?.[1] ?? null,
     runsMissing: runsMissing.join('; '),
     ...Object.fromEntries(
       Object.entries(categories).flatMap(([cat, c]) => [
@@ -19,6 +21,7 @@ export function leaderboardRows(rows: LeaderboardRow[]) {
         [`costPerCaseUsd_${cat}`, c.costPerCaseUsd],
         [`K1000_${cat}`, c.K1000],
         [`pass3_${cat}`, c.pass3],
+        ...Object.entries(c.groups ?? {}).map(([g, v]) => [`accuracy_${cat}_${g}`, v.accuracy]),
       ]),
     ),
   }));

@@ -174,9 +174,10 @@ Each row, ranked by `K1000` ascending:
 | `costPerCaseUsd` | mean token cost per case (run cost / cases in the test), averaged over categories |
 | `secsPerCase`, `medianRunSecs` | median model seconds per case and per run, averaged over categories |
 | `pass3` | share of cases that pass in all three runs, averaged over categories |
-| `categories` | per category: `accuracy, costPerCaseUsd, secsPerCase, medianRunSecs, K1000, pass3, tests, cases, failureCostUsd` |
+| `categories` | per category: `accuracy, costPerCaseUsd, secsPerCase, medianRunSecs, K1000, pass3, tests, cases, failureCostUsd`; bongard adds `groups.visual` and `groups.text` (`accuracy, costPerCaseUsd, K1000, pass3, tests, cases`), which count half each |
+| `perceptionGap`, `perceptionGapCI` | Bongard visual accuracy minus text-twin accuracy, and its 95% interval; null without both |
 | `runs`, `tests`, `cases` | counts behind the row |
 | `runsMissing` | tests with fewer runs than `runsPerTest`; the row is still scored |
 | `costIncomplete` | some run had no token usage, so its cost is left out of the mean |
 
-Intervals resample tests with replacement within each category (a test's runs stay together), 10,000 times with a fixed seed.
+Intervals resample tests with replacement within each category (a test's runs stay together), 10,000 times with a fixed seed. In Bongard a visual problem and its text twin resample together, so the gap's interval is paired by problem.
