@@ -79,7 +79,9 @@ const usd = (x: number | null) => (x == null || !Number.isFinite(x) ? '-' : x < 
 
 export function formatTable(rows: LeaderboardRow[]): string {
   const cats = [...new Set(rows.flatMap((r) => Object.keys(r.categories)))].sort();
-  const header = ['#', 'model', 'K/1k $', '95% CI', 'A %', ...cats.map((c) => `A ${c}`), '$/case', 'pass^3', 's/run'];
+  const bongard = (r: LeaderboardRow, g: string) => pct(r.categories.bongard?.groups?.[g]?.accuracy ?? NaN);
+  const gap = (r: LeaderboardRow) => (r.perceptionGap == null ? '-' : `${pct(r.perceptionGap)} (${pct(r.perceptionGapCI![0])} to ${pct(r.perceptionGapCI![1])})`);
+  const header = ['#', 'model', 'K/1k $', '95% CI', 'A %', ...cats.map((c) => `A ${c}`), 'visual', 'text', 'gap (95% CI)', '$/case', 'pass^3', 's/run'];
   const body = rows.map((r) => [
     String(r.rank),
     r.model,
@@ -87,6 +89,9 @@ export function formatTable(rows: LeaderboardRow[]): string {
     r.K1000CI ? `${usd(r.K1000CI[0])}-${usd(r.K1000CI[1])}` : '-',
     pct(r.accuracy),
     ...cats.map((c) => (c in r.categories ? pct(r.categories[c].accuracy) : '-')),
+    bongard(r, 'visual'),
+    bongard(r, 'text'),
+    gap(r),
     Number.isFinite(r.costPerCaseUsd) ? r.costPerCaseUsd.toFixed(5) : '-',
     pct(r.pass3),
     Number.isFinite(r.medianRunSecs) ? r.medianRunSecs.toFixed(1) : '-',

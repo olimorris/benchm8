@@ -18,7 +18,7 @@ K = token cost per case + (1 - A) x h
 - **A**: case accuracy. A data case passes only if every check in it passes; `config/cases.json` says which checks form each case. Bongard query labels only score above chance. A test's judge points keep their share of every case.
 - **h**: the cost of a person fixing one failed case: $5 for data and tool use, $1 for a Bongard problem.
 
-Within each category K, A and cost are means per case; the model's figures are the mean of the three categories, so each counts a third. h, λ (a price per second of model time, 0 by default) and the bootstrap settings live under `scoring` in `config/models.json`: edit them and run `score` again, no rerun needed.
+Within each category K, A and cost are means per case; the model's figures are the mean of the three categories, so each counts a third. Bongard has 10 visual problems and 10 text twins (the same problem described in words, `bongard-text-gen-NNN`). Each is its own case, and visual and text count half each within Bongard. The perception gap is visual minus text accuracy: how much worse the model does when it has to see the shapes rather than read them. h, λ (a price per second of model time, 0 by default) and the bootstrap settings live under `scoring` in `config/models.json`: edit them and run `score` again, no rerun needed.
 
 `leaderboard.json` also reports accuracy per category, pass^3 (the share of cases that pass in all three runs), cost per case, median model seconds per run, and 95% intervals on K and A from resampling tests. K depends only on a model's own runs, so adding a model never moves anyone else. `src/scoring.ts` has the formulas.
 

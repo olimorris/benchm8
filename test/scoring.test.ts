@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { caseOutcomes, leaderboard, runAccuracy, validateCaseMap, type CaseMap, type ScorableRun, type ScoringConfig } from '../src/scoring.ts';
 import { buildLeaderboard, runCost } from '../src/commands/score.ts';
+import { leaderboardRows } from '../src/commands/publish.ts';
 import type { RunRecord } from '../src/runs.ts';
 
 const close = (actual: number | null, expected: number, eps = 1e-9) =>
@@ -185,4 +186,50 @@ test('scoring re-prices runs from the configured prices and drops runs from a ch
   assert.deepEqual(board.excludedRuns.map((e) => e.split(':')[0]), ['stale']);
   close(board.rows[0].accuracy, 1);
   close(board.rows[0].costPerCaseUsd, 0.002);
+});
+
+const labels = (right: number) => [0, 1, 2, 3].map((i) => i < right);
+
+test('visual Bongard problems and their text twins count half each, however many of each there are', () => {
+  // visual: 3 problems all right (A 1); text: 1 twin with 2 of 4 labels (A 0). Case-weighted would give 0.75.
+  const runs = [
+    ...three({ testId: 'bongard-gen-001', passed: labels(4) }),
+    ...three({ testId: 'bongard-gen-002', passed: labels(4) }),
+    ...three({ testId: 'bongard-gen-003', passed: labels(4) }),
+    ...three({ testId: 'bongard-text-gen-001', passed: labels(2) }),
+  ];
+  const [row] = leaderboard(runs, {}, config);
+  const b = row.categories.bongard;
+  close(b.accuracy, 0.5);
+  close(b.groups!.visual.accuracy, 1);
+  close(b.groups!.text.accuracy, 0);
+  close(row.perceptionGap, 1);
+});
+
+test('the perception gap interval resamples each problem with its text twin', () => {
+  // every visual problem is exactly 0.5 better than its twin, but problems differ a lot from each other:
+  // resampling pairs together keeps the gap at 0.5 in every draw; resampling tests apart would not.
+  const runs = [1, 2, 3, 4, 5].flatMap((p) => [
+    ...three({ testId: `bongard-gen-00${p}`, passed: labels(p % 2 ? 4 : 3) }),
+    ...three({ testId: `bongard-text-gen-00${p}`, passed: labels(p % 2 ? 3 : 2) }),
+  ]);
+  const [row] = leaderboard(runs, {}, config);
+  close(row.perceptionGap, 0.5);
+  close(row.perceptionGapCI![0], 0.5);
+  close(row.perceptionGapCI![1], 0.5);
+});
+
+test('without text twins there is no perception gap', () => {
+  const [row] = leaderboard(three({ testId: 'bongard-gen-001', passed: labels(4) }), {}, config);
+  assert.equal(row.perceptionGap, null);
+  assert.equal(row.categories.bongard.groups, undefined);
+});
+
+test('publish sends Bongard visual, text and gap as their own columns', () => {
+  const runs = [...three({ testId: 'bongard-gen-001', passed: labels(4) }), ...three({ testId: 'bongard-text-gen-001', passed: labels(3) })];
+  const [flat] = leaderboardRows(leaderboard(runs, {}, config)) as Array<Record<string, unknown>>;
+  close(flat.accuracy_bongard_visual as number, 1);
+  close(flat.accuracy_bongard_text as number, 0.5);
+  close(flat.perceptionGap as number, 0.5);
+  assert.ok('perceptionGap_lo' in flat && 'perceptionGap_hi' in flat);
 });
