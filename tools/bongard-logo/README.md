@@ -1,0 +1,56 @@
+# Bongard problem generator
+
+Generates the pool of visual Bongard problems that the Benchm8 `bongard` tests draw from. It drives the `bongard` library from NVIDIA's [Bongard-LOGO](https://github.com/NVlabs/Bongard-LOGO) repo to sample new problems from fresh seeds. None of the 12,000 problems in the published Bongard-LOGO dataset are used.
+
+The pool lives in Google Drive at My Drive > Benchm8 > Tests > Bongard, with one folder per problem. Workflows find that folder through the n8n Variable `BENCHM8_BONGARD_FOLDER_ID`, which falls back to `19JgFE-q1JYcNTjVUXDzCwdDhVcfguQfK`. `pool.json` here is a copy of the manifest in that folder: one entry per problem with `id`, `type`, `concept`, `rule`, `queries`, `seed` and `driveFolderId`.
+
+## A problem
+
+A Bongard problem shows six panels on the left that follow a rule and six on the right that break it. The solver has to find the rule. Each problem folder holds:
+
+- `sheet.png`: the 6 left panels and the 6 right panels, split by a vertical line
+- `query-1.png` to `query-4.png`: four new panels to sort, two from each side, in shuffled order
+- `answer.json`: `{"rule", "queries", "type", "seed"}`, where `queries` lists `"left"` or `"right"` for each query in order
+
+Problems cycle through Bongard-LOGO's three types, so the 100-problem pool has 34 free-form, 33 basic and 33 abstract:
+
+- **free-form**: every left panel shows the same random figure (or pair of figures) made of lines and arcs. Each right panel shows that figure with one segment changed.
+- **basic**: every left panel shows one named shape, such as an isosceles trapezoid. The right panels show other shapes from the same family.
+- **abstract**: the left panels share a property and the right panels lack it: convex, crosses itself, closed, mirror-symmetric, or a pair of these.
+
+Position, size and rotation vary on both sides and never matter.
+
+## Regenerate the pool
+
+Needs Python 3.10+, Tk (`python3 -c "import tkinter"`) and Ghostscript (`gs`), because the library draws with `turtle` and saves PostScript.
+
+```sh
+git clone --depth 1 https://github.com/NVlabs/Bongard-LOGO /tmp/bongard-logo
+python3 -m venv .venv && .venv/bin/pip install -r tools/bongard-logo/requirements.txt
+.venv/bin/python -I tools/bongard-logo/gen_pool.py --bongard-repo /tmp/bongard-logo --out /tmp/bongard-pool --n 100
+```
+
+- Output: `/tmp/bongard-pool/gen-001` to `gen-100`, plus `pool.local.json`. `_raw/` holds the library's own renders and can be deleted.
+- Seeds: problem `i` uses `base_seed + i*100 + attempt`, with `--base-seed` defaulting to `2026121700`. `attempt` goes up when a draw fails a check, so the seed in `answer.json` is the one that produced the problem. The same command gives the same pool.
+- `--only 7,42` regenerates single problems and leaves the rest of the manifest alone.
+- A full run takes about 12 minutes on a laptop. The Tk window stays hidden.
+
+Uploading to Drive is a separate step. Upload each `gen-NNN` folder into the Bongard folder, then write `pool.json` there with each folder's Drive id as `driveFolderId`.
+
+## Changes from stock Bongard-LOGO
+
+Two shortcuts in the stock sampler let a model answer without seeing the rule. The generator removes both.
+
+1. **Stroke textures.** Stock problems draw strokes as zigzags, dots or stamped squares and triangles. In free-form problems every left panel used the same textures, and some right panels differed only in texture. Every stroke is now plain, and the free-form perturbation can only swap a line for an arc (or back) or change a turn angle.
+2. **Borderline labels.** The shape labels come from Bongard-LOGO's hand-made table, and a few are arguable, such as two triangles touching at one point labelled "does not cross itself". The generator traces each shape's path and keeps only clear cases:
+   - crosses itself: at least one clean crossing on the left; on the right, no contact at all and a gap of at least 3% of the shape's size
+   - convex: closed outlines only, with area at least 98.5% of the convex hull on the left and at most 92% on the right
+   - closed: ends within 1% of the size on the left and at least 15% apart on the right
+   - symmetric: reflection error under 3% of the size on the left and over 10% on the right
+   - basic: a right-side shape is dropped if it matches the left shape up to rotation, scale or mirroring
+
+   A draw that clips a figure at the panel edge is also rejected and resampled.
+
+## License
+
+The `bongard` library is MIT-licensed, © 2020 NVIDIA; see [LICENSE-Bongard-LOGO](LICENSE-Bongard-LOGO). `gen_pool.py` imports the library and adapts its free-form perturbation function.
