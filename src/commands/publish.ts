@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { resultsDir } from '../config.ts';
+import { loadModels, resultsDir } from '../config.ts';
+import { loadManifest, scoredRuns } from './score.ts';
 import { readJsonl, type RunRecord } from '../runs.ts';
 import type { LeaderboardRow } from '../scoring.ts';
 
@@ -39,7 +40,8 @@ export function runRows(runs: RunRecord[]) {
 export async function publish(suite: string, url: string) {
   const dir = resultsDir(suite);
   const board = JSON.parse(readFileSync(resolve(dir, 'leaderboard.json'), 'utf8'));
-  const runs = readJsonl<RunRecord>(resolve(dir, 'runs.jsonl'));
+  // The sheet shows the runs behind the leaderboard: superseded runs and runs from a changed workflow stay in runs.jsonl only.
+  const runs = scoredRuns({ suite, runs: readJsonl<RunRecord>(resolve(dir, 'runs.jsonl')), manifest: loadManifest(suite), subjects: loadModels().subjects });
   const body = { leaderboard: leaderboardRows(board.rows), runs: runRows(runs) };
   const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const text = await res.text();

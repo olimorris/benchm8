@@ -14,6 +14,17 @@ export interface SubjectModel {
   promptPrice: number;
   completionPrice: number;
   supportsTemperature: boolean;
+  /**
+   * Runs of this model recorded before `at` no longer score, and `run` does them again. For a change to how the model
+   * is called that changes its results or cost; the old raw records stay in runs.jsonl.
+   */
+  supersededBefore?: { at: string; reason: string };
+}
+
+/** Why a stored run no longer scores because its model's runs were superseded, or null when it still counts. */
+export function supersededReason(run: { model: string; recordedAt: string }, subjects: SubjectModel[]): string | null {
+  const s = subjects.find((m) => m.id === run.model)?.supersededBefore;
+  return s && Date.parse(run.recordedAt) < Date.parse(s.at) ? s.reason : null;
 }
 
 export interface JudgeModel {

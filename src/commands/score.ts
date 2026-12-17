@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { loadCaseMap, loadModels, resultsDir, suiteDir, type SubjectModel } from '../config.ts';
+import { loadCaseMap, loadModels, resultsDir, suiteDir, supersededReason, type SubjectModel } from '../config.ts';
 import { acceptedFingerprints, type Manifest } from '../manifest.ts';
 import { readJsonl, type RunRecord } from '../runs.ts';
 import { leaderboard, validateCaseMap, type CaseMap, type LeaderboardRow, type ScorableRun, type ScoringConfig } from '../scoring.ts';
@@ -34,15 +34,31 @@ export function runCost(run: RunRecord, subjects: SubjectModel[]): number | null
   return run.promptTokens * m.promptPrice + run.completionTokens * m.completionPrice;
 }
 
-/** Pure: stored runs plus config in, leaderboard out. Runs whose fingerprint isn't one the manifest accepts are excluded. */
-export function buildLeaderboard(i: ScoreInput, now = new Date()): Leaderboard {
+/** The stored runs that score; onExcluded hears why each other run is left out. */
+export function scoredRuns(
+  i: Pick<ScoreInput, 'suite' | 'runs' | 'manifest' | 'subjects'>,
+  onExcluded: (run: RunRecord, why: string) => void = () => {},
+): RunRecord[] {
   const frozen = new Map(i.manifest?.tests.map((t) => [t.testId, acceptedFingerprints(t)]) ?? []);
-  const excludedRuns: string[] = [];
-  const valid = i.runs.filter((r) => {
+  return i.runs.filter((r) => {
+    const superseded = supersededReason(r, i.subjects);
+    if (superseded) {
+      onExcluded(r, `superseded (${superseded})`);
+      return false;
+    }
     if (!i.manifest || frozen.get(r.testId)?.includes(r.fingerprint)) return true;
-    excludedRuns.push(`${r.runId}: fingerprint does not match suites/${i.suite}/manifest.json`);
+    onExcluded(r, `fingerprint does not match suites/${i.suite}/manifest.json`);
     return false;
   });
+}
+
+/**
+ * Pure: stored runs plus config in, leaderboard out. Runs whose fingerprint isn't one the manifest accepts are excluded,
+ * and so are runs recorded before their model's supersededBefore in config/models.json.
+ */
+export function buildLeaderboard(i: ScoreInput, now = new Date()): Leaderboard {
+  const excludedRuns: string[] = [];
+  const valid = scoredRuns(i, (r, why) => excludedRuns.push(`${r.runId}: ${why}`));
   for (const r of valid) validateCaseMap(r.testId, r.checks.length, i.caseMap);
   const scorable: ScorableRun[] = valid.map((r) => ({ ...r, costUsd: runCost(r, i.subjects) }));
   const dataTests = new Set(valid.filter((r) => r.category === 'data').map((r) => r.testId));
@@ -57,12 +73,16 @@ export function buildLeaderboard(i: ScoreInput, now = new Date()): Leaderboard {
   };
 }
 
+export function loadManifest(suite: string): Manifest | null {
+  const manifestPath = resolve(suiteDir(suite), 'manifest.json');
+  return existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null;
+}
+
 export function score(suite: string): Leaderboard {
   const dir = resultsDir(suite);
   const runs = readJsonl<RunRecord>(resolve(dir, 'runs.jsonl'));
   if (!runs.length) throw new Error(`no runs in ${resolve(dir, 'runs.jsonl')}`);
-  const manifestPath = resolve(suiteDir(suite), 'manifest.json');
-  const manifest: Manifest | null = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null;
+  const manifest = loadManifest(suite);
   const models = loadModels();
   const board = buildLeaderboard({ suite, runs, manifest, subjects: models.subjects, caseMap: loadCaseMap(), config: models.scoring });
   mkdirSync(dir, { recursive: true });

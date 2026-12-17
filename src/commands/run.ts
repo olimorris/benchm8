@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { JUDGE_WORKFLOW, PROJECT_ID, lookupOpenRouterModel, resultsDir, suiteDir, type ModelsConfig, type SubjectModel } from '../config.ts';
+import { JUDGE_WORKFLOW, PROJECT_ID, lookupOpenRouterModel, resultsDir, suiteDir, supersededReason, type ModelsConfig, type SubjectModel } from '../config.ts';
 import { JUDGE_RESULT_NODE, RESULT_NODE, SUBJECT_NODES } from '../execution.ts';
 import { judgesFor } from '../judges.ts';
 import { driftedTests, type Manifest, type ManifestTest } from '../manifest.ts';
@@ -49,7 +49,12 @@ export async function run(mcp: N8nMcp, config: ModelsConfig, opts: RunOptions) {
   const tests = manifest.tests.filter((t) => testMatcher(opts.tests)(t.testId));
   const runsPath = resolve(resultsDir(opts.suite), 'runs.jsonl');
   const errorsPath = resolve(resultsDir(opts.suite), 'errors.jsonl');
-  const done = new Set(readJsonl<RunRecord>(runsPath).map((r) => runKey(r.model, r.testId, r.run)));
+  // A superseded run doesn't count as done, so it runs again; its old record stays in runs.jsonl.
+  const done = new Set(
+    readJsonl<RunRecord>(runsPath)
+      .filter((r) => !supersededReason(r, config.subjects))
+      .map((r) => runKey(r.model, r.testId, r.run)),
+  );
 
   const jobs: Array<{ model: SubjectModel; test: ManifestTest; run: number }> = [];
   for (const model of models) for (const test of tests) for (let run = 1; run <= opts.runs; run++) {
