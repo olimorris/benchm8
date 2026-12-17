@@ -2,7 +2,7 @@
 
 Benchm8 is an n8n benchmark for new LLMs. It answers one question for an n8n customer: as a customer, how will new model X from company Y improve the business processes I run in n8n?
 
-Each model gets three numbers - **accuracy**, **cost** and **speed** - and a headline Benchm8 score that combines them. Accuracy carries the score, and cost and speed adjust it on fixed scales, so adding a model never moves anyone else's score. The [white paper](docs/whitepaper.md) has the method and the formula, which Oli is revising.
+The headline score, K, is the all-in cost per 1,000 business outcomes, in USD. Lower is better. It adds what the model's tokens cost to the expected cost of a person fixing what the model gets wrong. The [white paper](docs/whitepaper.md) has the full method.
 
 ## How it works
 
@@ -28,6 +28,22 @@ Two n8n Variables point the workflows at Google Drive: `BENCHM8_BONGARD_FOLDER_I
 
 The Bongard problems are new ones generated with NVIDIA's Bongard-LOGO library ([`tools/bongard-logo`](tools/bongard-logo/README.md)) and stored in Drive. Their answers never go in this repo.
 
+### Score
+
+Every test is split into business cases: one refund or one invoice in tool use, one deliverable (such as the list of SLA breaches) in data, and the whole problem in Bongard. For each case:
+
+```
+K = token cost per case + (1 - A) x h
+```
+
+- **Token cost per case**: the run's cost (Subject Model tokens times the prices in `config/models.json`) divided by the number of cases in the test.
+- **A**: case accuracy. A data case passes only if every check in it passes. `config/cases.json` says which checks form each case.
+- **h**: the cost of a person fixing one failed case: $5 for data and tool use, $1 for a Bongard problem.
+
+The three categories count equally, whatever the number of tests in each. Every visual Bongard problem has a text twin that describes the same shapes in words. The perception gap is visual minus text accuracy: how much worse the model does when it has to see the shapes rather than read them. `leaderboard.json` also reports accuracy per category, cost per case, median model seconds per run, and 95% intervals on K and A. K depends only on a model's own runs, so adding a model never moves anyone else's score.
+
+h and the bootstrap settings live under `scoring` in `config/models.json`. Edit them and run `score` again - no re-run needed. `src/scoring.ts` has the formulas.
+
 ### Suites and raw run records
 
 `freeze` snapshots every test workflow into `suites/<version>/` with a sha256 fingerprint each. `run` refuses to start if a live test differs from its fingerprint, so a suite's results always come from the same tests.
@@ -39,9 +55,10 @@ The Bongard problems are new ones generated with NVIDIA's Bongard-LOGO library (
 | Path | Contents |
 | --- | --- |
 | `src/cli.ts`, `src/commands/` | The `benchm8` CLI and its four commands |
-| `src/scoring.ts` | Accuracy, cost, speed and headline score |
+| `src/scoring.ts` | Case accuracy, cost per case, K, the perception gap and the 95% intervals |
 | `src/mcp.ts` | The only file that knows the n8n MCP tool names and response shapes |
-| `config/models.json` | Subject models with per-token prices, and the judge models |
+| `config/models.json` | Subject models with per-token prices, the judge models and the scoring settings |
+| `config/cases.json` | Which checks form each business case in the data tests |
 | `suites/` | Frozen test workflows and fingerprints, one folder per suite version |
 | `results/` | Raw run records, errors and `leaderboard.json` per suite version |
 | `docs/whitepaper.md` | The method: tests, judging, scoring and its rationale |
@@ -105,7 +122,7 @@ Oli Morris built Benchm8 at an n8n hackathon with Claude Code. Claude Opus 5.5 a
 - Designed the harder challenge tests (a Claude Fable 5.2 sub-agent)
 - Researched the literature and drafted the white paper
 
-Oli set the design - the pillars, the scoring, the test categories and the judge rules - and reviewed everything.
+Oli set the design - the scoring, the test categories and the judge rules - and reviewed everything.
 
 Inside the benchmark, models run through OpenRouter:
 

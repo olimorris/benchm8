@@ -57,5 +57,20 @@
       "id": "google/gemini-4-carbon",
       "vendor": "google"
     }
-  ]
+  ],
+  "scoring": {
+    "_note": "Scoring v2 (src/scoring.ts). failureCostUsd is h, the USD cost of a person fixing one failed business case, per category. lambdaUsdPerSec prices model time (0 keeps speed out of K). Edit and run `benchm8 score` again; no rerun needed.",
+    "failureCostUsd": {
+      "bongard": 1,
+      "data": 5,
+      "tooluse": 5
+    },
+    "lambdaUsdPerSec": 0,
+    "runsPerTest": 3,
+    "bootstrap": {
+      "resamples": 10000,
+      "seed": 20261217,
+      "ci": 0.95
+    }
+  }
 }

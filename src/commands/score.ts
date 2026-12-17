@@ -1,37 +1,100 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { resultsDir } from '../config.ts';
+import { loadCaseMap, loadModels, resultsDir, suiteDir, type SubjectModel } from '../config.ts';
+import type { Manifest } from '../manifest.ts';
 import { readJsonl, type RunRecord } from '../runs.ts';
-import { ANCHORS, leaderboard, type LeaderboardRow } from '../scoring.ts';
+import { leaderboard, validateCaseMap, type CaseMap, type LeaderboardRow, type ScorableRun, type ScoringConfig } from '../scoring.ts';
 
-export function score(suite: string): LeaderboardRow[] {
+export interface ScoreInput {
+  suite: string;
+  runs: RunRecord[];
+  manifest: Manifest | null;
+  subjects: SubjectModel[];
+  caseMap: CaseMap;
+  config: ScoringConfig;
+}
+
+export interface Leaderboard {
+  suite: string;
+  generatedAt: string;
+  method: 'allin-cost-per-case-v2';
+  constants: ScoringConfig;
+  strictDataCases: boolean;
+  excludedRuns: string[];
+  rows: LeaderboardRow[];
+}
+
+/**
+ * Re-prices a run from config/models.json when the model is listed and its tokens are known, so editing prices and
+ * scoring again re-prices every stored run; otherwise keeps the recorded costUsd.
+ */
+export function runCost(run: RunRecord, subjects: SubjectModel[]): number | null {
+  const m = subjects.find((s) => s.id === run.model);
+  if (!m || run.promptTokens == null || run.completionTokens == null) return run.costUsd;
+  return run.promptTokens * m.promptPrice + run.completionTokens * m.completionPrice;
+}
+
+/** Pure: stored runs plus config in, leaderboard out. Runs whose fingerprint doesn't match the manifest are excluded. */
+export function buildLeaderboard(i: ScoreInput, now = new Date()): Leaderboard {
+  const frozen = new Map(i.manifest?.tests.map((t) => [t.testId, t.fingerprint]) ?? []);
+  const excludedRuns: string[] = [];
+  const valid = i.runs.filter((r) => {
+    if (!i.manifest || frozen.get(r.testId) === r.fingerprint) return true;
+    excludedRuns.push(`${r.runId}: fingerprint does not match suites/${i.suite}/manifest.json`);
+    return false;
+  });
+  for (const r of valid) validateCaseMap(r.testId, r.checks.length, i.caseMap);
+  const scorable: ScorableRun[] = valid.map((r) => ({ ...r, costUsd: runCost(r, i.subjects) }));
+  const dataTests = new Set(valid.filter((r) => r.category === 'data').map((r) => r.testId));
+  return {
+    suite: i.suite,
+    generatedAt: now.toISOString(),
+    method: 'allin-cost-per-case-v2',
+    constants: i.config,
+    strictDataCases: [...dataTests].every((t) => t in i.caseMap),
+    excludedRuns,
+    rows: leaderboard(scorable, i.caseMap, i.config, i.manifest?.tests.map((t) => t.testId)),
+  };
+}
+
+export function score(suite: string): Leaderboard {
   const dir = resultsDir(suite);
   const runs = readJsonl<RunRecord>(resolve(dir, 'runs.jsonl'));
   if (!runs.length) throw new Error(`no runs in ${resolve(dir, 'runs.jsonl')}`);
-  const rows = leaderboard(runs);
+  const manifestPath = resolve(suiteDir(suite), 'manifest.json');
+  const manifest: Manifest | null = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null;
+  const models = loadModels();
+  const board = buildLeaderboard({ suite, runs, manifest, subjects: models.subjects, caseMap: loadCaseMap(), config: models.scoring });
   mkdirSync(dir, { recursive: true });
-  writeFileSync(
-    resolve(dir, 'leaderboard.json'),
-    JSON.stringify({ suite, generatedAt: new Date().toISOString(), anchors: ANCHORS, rows }, null, 2) + '\n',
-  );
-  console.log(formatTable(rows));
-  return rows;
+  writeFileSync(resolve(dir, 'leaderboard.json'), JSON.stringify(board, null, 2) + '\n');
+  console.log(formatTable(board.rows));
+  if (!board.strictDataCases) console.log('\nnote: a data test has no case map in config/cases.json; its checks scored one case each');
+  for (const r of board.rows) if (r.runsMissing.length) console.log(`\n${r.model} is incomplete: ${r.runsMissing.join(', ')}`);
+  if (board.excludedRuns.length) console.log(`\nexcluded ${board.excludedRuns.length} runs:\n  ${board.excludedRuns.join('\n  ')}`);
+  return board;
 }
 
-const pct = (x: number) => (Number.isNaN(x) ? '-' : (x * 100).toFixed(1));
+const pct = (x: number) => (Number.isFinite(x) ? (x * 100).toFixed(1) : '-');
+const usd = (x: number | null) => (x == null || !Number.isFinite(x) ? '-' : x < 100 ? x.toFixed(1) : Math.round(x).toString());
 
 export function formatTable(rows: LeaderboardRow[]): string {
   const cats = [...new Set(rows.flatMap((r) => Object.keys(r.categories)))].sort();
-  const header = ['#', 'model', 'Benchm8', 'accuracy', ...cats, '$/task', 's/task', 'runs'];
+  const bongard = (r: LeaderboardRow, g: string) => pct(r.categories.bongard?.groups?.[g]?.accuracy ?? NaN);
+  const gap = (r: LeaderboardRow) => (r.perceptionGap == null ? '-' : `${pct(r.perceptionGap)} (${pct(r.perceptionGapCI![0])} to ${pct(r.perceptionGapCI![1])})`);
+  const header = ['#', 'model', 'K/1k $', '95% CI', 'A %', ...cats.map((c) => `A ${c}`), 'visual', 'text', 'gap (95% CI)', '$/case', 'pass^3', 's/run'];
   const body = rows.map((r) => [
     String(r.rank),
     r.model,
-    pct(r.benchm8),
+    usd(r.K1000),
+    r.K1000CI ? `${usd(r.K1000CI[0])}-${usd(r.K1000CI[1])}` : '-',
     pct(r.accuracy),
-    ...cats.map((c) => (c in r.categories ? pct(r.categories[c]) : '-')),
-    Number.isNaN(r.costPerTaskUsd) ? '-' : r.costPerTaskUsd.toFixed(5),
-    Number.isNaN(r.secsPerTask) ? '-' : r.secsPerTask.toFixed(1),
-    String(r.runs),
+    ...cats.map((c) => (c in r.categories ? pct(r.categories[c].accuracy) : '-')),
+    bongard(r, 'visual'),
+    bongard(r, 'text'),
+    gap(r),
+    Number.isFinite(r.costPerCaseUsd) ? r.costPerCaseUsd.toFixed(5) : '-',
+    pct(r.pass3),
+    Number.isFinite(r.medianRunSecs) ? r.medianRunSecs.toFixed(1) : '-',
   ]);
   const widths = header.map((h, i) => Math.max(h.length, ...body.map((row) => row[i].length)));
   const line = (cells: string[]) => cells.map((c, i) => (i === 1 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join('  ');
