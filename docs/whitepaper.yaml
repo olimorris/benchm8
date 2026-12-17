@@ -1,0 +1,22 @@
+title: "Benchm8: A Benchmark for Evaluating Language Models in n8n AI Agents and Workflows"
+author: |
+  Oli Morris\
+  n8n
+date: "Version 1 draft, December 2026"
+geometry: margin=2.5cm
+fontsize: 11pt
+linestretch: 1.05
+numbersections: true
+secnumdepth: 2
+colorlinks: true
+linkcolor: black
+citecolor: black
+urlcolor: blue
+header-includes: |
+  \usepackage{booktabs}
+  \usepackage{needspace}
+  \usepackage{caption}
+  \captionsetup{font=small,labelfont=bf}
+bibliography: references.bib
+csl: harvard-bath.csl
+link-citations: true
