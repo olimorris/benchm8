@@ -1,10 +1,10 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 export const PROJECT_ID = 'sTv6IPgwxoLsefuW'; // tdr project "Benchm8"
 export const TEST_TAG = 'benchm8-test';
-export const JUDGE_WORKFLOW = 'Benchm8 · judge';
+export const JUDGE_WORKFLOW = 'Judge'; // exact workflow name in the "Judging and publishing" folder
 export const DEFAULT_PUBLISH_URL = 'https://tdr.app.n8n.cloud/webhook/benchm8/publish';
 
 export interface SubjectModel {
@@ -26,8 +26,6 @@ export interface ModelsConfig {
 }
 
 export function loadEnv() {
-  const envFile = resolve(ROOT, '.env');
-  if (existsSync(envFile)) process.loadEnvFile(envFile);
   return {
     mcpUrl: process.env.N8N_MCP_URL || 'https://tdr.app.n8n.cloud/mcp-server/http',
     mcpToken: process.env.N8N_MCP_TOKEN || null,
@@ -41,7 +39,8 @@ export class UsageError extends Error {}
 export function requireMcpToken(token: string | null, command: string): string {
   if (token) return token;
   throw new UsageError(
-    `benchm8 ${command} needs N8N_MCP_TOKEN (a tdr MCP access token) in .env.\n` +
+    `benchm8 ${command} needs the tdr MCP access token. Set the N8N_MCP_TOKEN environment variable:\n` +
+      `  N8N_MCP_TOKEN=<token> npx benchm8 ${command} ...\n` +
       `Without one, another runner (for example Claude Code with its n8n MCP connection) can write ` +
       `suites/<suite>/ and results/<suite>/runs.jsonl in the format in docs/run-record.md; score and publish work from those files.`,
   );

@@ -1,67 +1,116 @@
 # Benchm8
 
-Benchm8 is an internal n8n benchmark for LLMs. It answers one question for an n8n customer: when company Y ships model X, how much better, cheaper or faster does it run the business processes I automate in n8n?
+Benchm8 is an n8n benchmark for new LLMs. It answers one question for an n8n customer: as a customer, how will new model X from company Y improve the business processes I run in n8n?
 
-Every test is an n8n workflow in the "Benchm8" project on tdr.app.n8n.cloud. This CLI freezes those workflows into a suite, runs each model through each test, has other vendors' models judge the open-ended answers, and turns the results into a leaderboard in a Google Sheet.
+Each model gets three numbers - **accuracy**, **cost** and **speed** - and a headline Benchm8 score that combines them. Accuracy carries the score, and cost and speed adjust it on fixed scales, so adding a model never moves anyone else's score. The [white paper](docs/whitepaper.md) has the method and the formula, which Oli is revising.
 
-## Score
+## How it works
 
-Each model gets three numbers per run: accuracy, cost and speed.
+Every test is an n8n workflow in the **Benchm8** project on [tdr.app.n8n.cloud](https://tdr.app.n8n.cloud). The project has these folders:
 
-- **Accuracy**: points from deterministic checks in the workflow, plus judge points where a test has a rubric. Judges are strong models from Anthropic, OpenAI and Google, and none scores a model from its own vendor.
-- **Cost**: tokens used by the "Subject Model" node times the per-token prices in `config/models.json`.
-- **Speed**: time spent in the "Subject Model" node, so tool time doesn't count against the model.
+| Folder | What's in it |
+| --- | --- |
+| Tests / Data | Data execution and analysis tests |
+| Tests / Tool use | Multi-step tool use tests |
+| Tests / Bongard | Visual rule induction tests (Bongard problems) |
+| Tools | Sub-workflows the tool use tests call as tools |
+| Judging and publishing | The judge workflow and the workflow that writes the results sheet |
 
-Each category (bongard, data, tooluse) counts the same in all three, however many tests it has (v1 has 10 bongard, 5 data and 5 tooluse tests):
+A test run goes like this:
 
-- accuracy = mean of the category accuracies, where a category's accuracy is the mean over its tests of each test's mean run accuracy
-- cost per task = mean of the category mean costs per run
-- speed per task = mean of the category median run times
+1. A webhook triggers the test with `{model, temperature, runId}`.
+2. An OpenRouter node named "Subject Model" calls the model under test. Cost and speed come from this node only, so tool time doesn't count against the model.
+3. Deterministic checks score the answer first. The workflow ends in a "Benchm8 Result" node.
+4. Where a test needs judgment, a judge panel scores it against a rubric. Judges never score a model from their own vendor, and judge points are at most 30% of a test's points.
+5. `publish` sends the scores to a webhook that writes the results Google Sheet.
 
-They combine as `Benchm8 = accuracy x (0.7 + 0.3 x E)`, where E is the mean of a cost score and a speed score on fixed log scales ($0.0001 to $1 per task, 0.5 s to 120 s). The anchors are fixed, so adding a model never moves anyone else's score. `src/scoring.ts` has the formulas.
+Two n8n Variables point the workflows at Google Drive: `BENCHM8_BONGARD_FOLDER_ID` (the Bongard problem pool) and `BENCHM8_RESULTS_SHEET_ID` (the results sheet).
 
-## Setup
+The Bongard problems are new ones generated with NVIDIA's Bongard-LOGO library ([`tools/bongard-logo`](tools/bongard-logo/README.md)) and stored in Drive. Their answers never go in this repo.
 
-Needs Node 22.18 or later (it runs the TypeScript sources directly).
+### Suites and raw run records
+
+`freeze` snapshots every test workflow into `suites/<version>/` with a sha256 fingerprint each. `run` refuses to start if a live test differs from its fingerprint, so a suite's results always come from the same tests.
+
+`run` saves every run as a raw record in `results/<version>/runs.jsonl` ([format](docs/run-record.md)). `score` recomputes the leaderboard from those records, so a change to the formula never needs a re-run.
+
+## Repo map
+
+| Path | Contents |
+| --- | --- |
+| `src/cli.ts`, `src/commands/` | The `benchm8` CLI and its four commands |
+| `src/scoring.ts` | Accuracy, cost, speed and headline score |
+| `src/mcp.ts` | The only file that knows the n8n MCP tool names and response shapes |
+| `config/models.json` | Subject models with per-token prices, and the judge models |
+| `suites/` | Frozen test workflows and fingerprints, one folder per suite version |
+| `results/` | Raw run records, errors and `leaderboard.json` per suite version |
+| `docs/whitepaper.md` | The method: tests, judging, scoring and its rationale |
+| `docs/run-record.md` | The suite manifest and run record formats |
+| `tools/bongard-logo/` | The Bongard problem generator and the pool manifest (no answers) |
+| `test/` | Unit tests for scoring, fingerprints and run records |
+
+## CLI
+
+Needs Node 22.18 or later, which runs the TypeScript sources directly.
 
 ```sh
 npm install
-npm link            # puts `benchm8` on your PATH; or use `node src/cli.ts`
-cp .env.example .env
+npx benchm8 --help
 ```
 
-`.env`:
+| Command | What it does | Needs the MCP token |
+| --- | --- | --- |
+| `freeze --suite v1` | Snapshots every workflow tagged `benchm8-test` into `suites/v1/` | Yes |
+| `run --suite v1 --model <id>` | Runs each test for the model and appends to `results/v1/runs.jsonl` | Yes |
+| `score --suite v1` | Rebuilds `results/v1/leaderboard.json` from the raw records | No |
+| `publish --suite v1` | Sends the leaderboard and runs to the results sheet | No |
 
-- `N8N_MCP_TOKEN`: a tdr MCP access token. Only `freeze` and `run` need it.
-- `N8N_MCP_URL`: defaults to `https://tdr.app.n8n.cloud/mcp-server/http`.
-- `BENCHM8_PUBLISH_URL`: defaults to `https://tdr.app.n8n.cloud/webhook/benchm8/publish`.
-
-Every Benchm8 workflow needs "Available in MCP" switched on and must be published, or the MCP calls fail.
-
-## Release-day flow
-
-Freeze the suite once. After that, a new model release takes three commands.
+`freeze` and `run` call the n8n MCP (Model Context Protocol) server on tdr. They need the instance's MCP access token, which the CLI sends as `Authorization: Bearer <token>`. Pass it as an environment variable:
 
 ```sh
-benchm8 freeze --suite v1                     # once: snapshot every benchm8-test workflow
-benchm8 run --suite v1 --model <new id>       # 15 tests x 3 runs for the new model
-benchm8 score --suite v1                      # rebuild the leaderboard
-benchm8 publish --suite v1                    # rewrite the Leaderboard and Runs tabs
+N8N_MCP_TOKEN=<token> npx benchm8 run --model <id>
 ```
 
-- `run` refuses to start if any test workflow changed since the freeze. Freeze a new suite (`--suite v2`) instead of editing v1.
-- `run` is resume-safe: it skips runs already in `results/v1/runs.jsonl` and retries the ones in `errors.jsonl`. Re-run the same command after a failure.
-- A model id that isn't in `config/models.json` takes its vendor, prices and temperature support from OpenRouter's public model list. Add it to the file to pin the prices.
-- `--tests 'bongard-*,data-orders'` limits a run to some tests, `--runs` sets runs per test (default 3) and `--concurrency` sets parallel executions (default 4).
-- Without `--model`, `run` covers every subject in `config/models.json`.
+`run` options:
 
-## Without an MCP token
+- `--model`: repeat it for several models. Without it, `run` covers every subject in `config/models.json`.
+- `--runs`: runs per test (default 3). `--concurrency`: parallel executions (default 4).
+- `--tests 'bongard-*,data-orders'`: limits a run to some tests.
+- `run` is resume-safe: it skips runs already recorded and retries the ones in `errors.jsonl`. Run the same command again after a failure.
 
-`score` and `publish` only read files. Another runner, such as Claude Code with its n8n MCP connection, can write `suites/v1/` and `results/v1/runs.jsonl` instead of `freeze` and `run`. [docs/run-record.md](docs/run-record.md) defines both formats and how the fingerprint is computed.
+Switch on "Available in MCP" for each workflow and publish it, or the MCP calls fail. `N8N_MCP_URL` and `BENCHM8_PUBLISH_URL` override the tdr defaults in `src/config.ts`.
 
-## Models
+## Release day
 
-`config/models.json` lists the subjects (one small current model each from Anthropic, OpenAI and Google, Google's lightest tier, DeepSeek and Qwen) and the three judges. Prices are USD per token from https://openrouter.ai/api/v1/models; edit them and run `score` again to re-price. `supportsTemperature: false` sends `temperature: null` so the workflow leaves it at the model's default.
+When a vendor ships a new model:
+
+1. Add it to `config/models.json` with its OpenRouter id, vendor and per-token prices. If you skip this, `run` takes them from OpenRouter's public model list.
+2. Run it, score it and publish:
+
+```sh
+N8N_MCP_TOKEN=<token> npx benchm8 run --suite v1 --model <id>
+npx benchm8 score --suite v1
+npx benchm8 publish --suite v1
+```
+
+To change a test, freeze a new suite (`--suite v2`) rather than editing v1.
+
+## How LLMs were used
+
+Oli Morris built Benchm8 at an n8n hackathon with Claude Code. Claude Opus 5.5 acted as the orchestrator and ran sub-agents that:
+
+- Built the n8n test workflows through the n8n MCP server
+- Wrote the CLI
+- Generated the Bongard problem pool
+- Designed the harder challenge tests (a Claude Fable 5.2 sub-agent)
+- Researched the literature and drafted the white paper
+
+Oli set the design - the pillars, the scoring, the test categories and the judge rules - and reviewed everything.
+
+Inside the benchmark, models run through OpenRouter:
+
+- Subjects: `anthropic/claude-haiku-5.5`, `openai/gpt-6-luna`, `google/gemini-3.8-flash`, `google/gemini-3.5-flash-lite`, `deepseek/deepseek-v4.1-flash`, `qwen/qwen4-35b-a3b`
+- Judges: `anthropic/claude-opus-5.5`, `openai/gpt-6.2-sol`, `google/gemini-4-carbon`
 
 ## Development
 
@@ -69,5 +118,3 @@ benchm8 publish --suite v1                    # rewrite the Leaderboard and Runs
 npm run typecheck
 npm test
 ```
-
-`src/mcp.ts` is the only file that knows the n8n MCP tool names and response shapes.

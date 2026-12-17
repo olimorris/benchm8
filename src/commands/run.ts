@@ -59,7 +59,7 @@ export async function run(mcp: N8nMcp, config: ModelsConfig, opts: RunOptions) {
   console.log(`${jobs.length} runs to do (${skipped} already recorded), concurrency ${opts.concurrency}`);
   if (!jobs.length) return;
 
-  const [judgeWf] = await mcp.searchWorkflows({ projectId: PROJECT_ID, query: JUDGE_WORKFLOW });
+  const judgeWf = (await mcp.searchWorkflows({ projectId: PROJECT_ID, query: JUDGE_WORKFLOW })).find((w) => w.name === JUDGE_WORKFLOW);
   let ok = 0;
   let failed = 0;
 
