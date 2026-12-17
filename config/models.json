@@ -78,6 +78,14 @@
       "completionPrice": 0.000015,
       "supportsTemperature": true,
       "priceSource": "https://openrouter.ai/api/v1/models"
+    },
+    {
+      "id": "openai/gpt-6.3-astra",
+      "vendor": "openai",
+      "promptPrice": 0.000008,
+      "completionPrice": 0.00004,
+      "supportsTemperature": false,
+      "priceSource": "https://openrouter.ai/api/v1/models"
     }
   ],
   "judges": [
