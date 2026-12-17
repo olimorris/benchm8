@@ -62,7 +62,7 @@ One JSON object per line, one line per (model, test, run). A run is written only
 | `accuracy` | number 0-1 | v1 run accuracy, `(pointsScored + f x judgePoints) / (pointsAvailable + judgePoints)`, f = mean of `total/max` over judges (0 when none); kept for reference, scoring v2 recomputes per case from `checks` |
 | `checks` | array | `checks` from "Benchm8 Result" |
 | `output` | string | `output` from "Benchm8 Result" |
-| `subjectCalls` | integer | number of subject model runs in the execution, over "Subject Model" (OpenRouter) and the native "Subject Model (Anthropic)", "Subject Model (OpenAI)" and "Subject Model (Gemini)" nodes the "Subject Model Router" can pick instead |
+| `subjectCalls` | integer | number of subject model runs in the execution, over "Subject Model" (OpenRouter) and the native "Subject Model (Anthropic)" and "Subject Model (OpenAI)" nodes the "Subject Model Router" can pick instead |
 | `promptTokens` | integer or null | sum over subject model runs of `tokenUsage.promptTokens` (or `tokenUsageEstimate`); null if no run reported usage |
 | `completionTokens` | integer or null | same for completion tokens |
 | `secs` | number | sum of subject model `executionTime` over its runs, in seconds (tool time excluded) |
@@ -165,7 +165,7 @@ Written by `benchm8 score` from `runs.jsonl`, `config/models.json` (prices and t
 
 - `constants`: the `scoring` section used (h per category, λ, runs per test, bootstrap resamples, seed and interval).
 - `strictDataCases`: true when every data test has a case map.
-- `excludedRuns`: runs left out because their fingerprint is neither the test's `fingerprint` nor one of its `previousFingerprints` in the suite manifest.
+- `excludedRuns`: runs left out, with the reason: their fingerprint is neither the test's `fingerprint` nor one of its `previousFingerprints` in the suite manifest, or they were recorded before their model's `supersededBefore.at` in `config/models.json`. A model gets `supersededBefore` when how it is called changes its results or cost (for example a new route); `benchm8 run` then runs its superseded runs again and the old records stay in `runs.jsonl`. `benchm8 publish` sends only the runs the leaderboard scored.
 
 Each row, ranked by `K1000` ascending:
 

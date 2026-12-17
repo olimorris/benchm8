@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { caseOutcomes, leaderboard, runAccuracy, validateCaseMap, type CaseMap, type ScorableRun, type ScoringConfig } from '../src/scoring.ts';
-import { buildLeaderboard, runCost } from '../src/commands/score.ts';
+import { buildLeaderboard, runCost, scoredRuns } from '../src/commands/score.ts';
 import { leaderboardRows } from '../src/commands/publish.ts';
 import type { RunRecord } from '../src/runs.ts';
 
@@ -194,6 +194,32 @@ test('scoring keeps runs whose fingerprint the manifest lists as still comparabl
   const runs = [record({ runId: 'old' }), record({ runId: 'new', run: 2, fingerprint: 'sha256:new' }), record({ runId: 'stale', run: 3, fingerprint: 'sha256:other' })];
   const board = buildLeaderboard({ suite: 'v1', runs, manifest, subjects, caseMap: {}, config });
   assert.deepEqual(board.excludedRuns.map((e) => e.split(':')[0]), ['stale']);
+});
+
+test('a model whose runs were superseded scores only the runs recorded after the cut-off; other models keep theirs', () => {
+  const at = '2026-12-17T20:00:00.000Z';
+  const subjects = [
+    { id: 'm', vendor: 'v', promptPrice: 1e-6, completionPrice: 1e-5, supportsTemperature: true, supersededBefore: { at, reason: 'moved to OpenRouter' } },
+    { id: 'other', vendor: 'v', promptPrice: 1e-6, completionPrice: 1e-5, supportsTemperature: true },
+  ];
+  const before = '2026-12-17T19:00:00.000Z';
+  const after = '2026-12-17T21:00:00.000Z';
+  const fail = [{ passed: false, name: 'x', points: 1 }];
+  const runs = [
+    record({ runId: 'old', recordedAt: before, checks: fail }),
+    record({ runId: 'new', recordedAt: after }),
+    record({ runId: 'kept', model: 'other', recordedAt: before }),
+  ];
+  const board = buildLeaderboard({ suite: 'v1', runs, manifest: null, subjects, caseMap: {}, config });
+  assert.deepEqual(board.excludedRuns, ['old: superseded (moved to OpenRouter)']);
+  close(board.rows.find((r) => r.model === 'm')!.accuracy, 1);
+  assert.ok(board.rows.some((r) => r.model === 'other'));
+});
+
+test('a superseded run and its re-run share a runId, yet only the re-run is kept for publishing', () => {
+  const subjects = [{ id: 'm', vendor: 'v', promptPrice: 1e-6, completionPrice: 1e-5, supportsTemperature: true, supersededBefore: { at: '2026-12-17T20:00:00.000Z', reason: 'r' } }];
+  const runs = [record({ runId: 'same', recordedAt: '2026-12-17T19:00:00.000Z' }), record({ runId: 'same', recordedAt: '2026-12-17T21:00:00.000Z' })];
+  assert.deepEqual(scoredRuns({ suite: 'v1', runs, manifest: null, subjects }).map((r) => r.recordedAt), ['2026-12-17T21:00:00.000Z']);
 });
 
 const labels = (right: number) => [0, 1, 2, 3].map((i) => i < right);
