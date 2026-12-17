@@ -1,5 +1,5 @@
 {
-  "_note": "Prices are USD per token, copied from https://openrouter.ai/api/v1/models on 2026-12-17. Edit them to re-price; run `benchm8 score` again afterwards.",
+  "_note": "Prices are USD per token. OpenRouter-routed models: copied from https://openrouter.ai/api/v1/models on 2026-12-17. Frontier models (anthropic/claude-opus-5.5, openai/gpt-6.2-sol, google/gemini-4-carbon) run on the vendors' own APIs; their list prices come from the URL in each priceSource, read 2026-12-17. Edit them to re-price; run `benchm8 score` again afterwards.",
   "subjects": [
     {
       "id": "anthropic/claude-haiku-5.5",
@@ -42,6 +42,30 @@
       "promptPrice": 2e-8,
       "completionPrice": 1.5e-7,
       "supportsTemperature": true
+    },
+    {
+      "id": "anthropic/claude-opus-5.5",
+      "vendor": "anthropic",
+      "promptPrice": 0.000004,
+      "completionPrice": 0.00002,
+      "supportsTemperature": false,
+      "priceSource": "https://platform.claude.com/docs/en/about-claude/pricing"
+    },
+    {
+      "id": "openai/gpt-6.2-sol",
+      "vendor": "openai",
+      "promptPrice": 0.000002,
+      "completionPrice": 0.00001,
+      "supportsTemperature": false,
+      "priceSource": "https://developers.openai.com/api/docs/pricing"
+    },
+    {
+      "id": "google/gemini-4-carbon",
+      "vendor": "google",
+      "promptPrice": 0.000004,
+      "completionPrice": 0.00002,
+      "supportsTemperature": true,
+      "priceSource": "https://aistudio.google.com/docs/pricing"
     }
   ],
   "judges": [

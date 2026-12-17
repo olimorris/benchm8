@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadCaseMap, loadModels, resultsDir, suiteDir, type SubjectModel } from '../config.ts';
-import type { Manifest } from '../manifest.ts';
+import { acceptedFingerprints, type Manifest } from '../manifest.ts';
 import { readJsonl, type RunRecord } from '../runs.ts';
 import { leaderboard, validateCaseMap, type CaseMap, type LeaderboardRow, type ScorableRun, type ScoringConfig } from '../scoring.ts';
 
@@ -34,12 +34,12 @@ export function runCost(run: RunRecord, subjects: SubjectModel[]): number | null
   return run.promptTokens * m.promptPrice + run.completionTokens * m.completionPrice;
 }
 
-/** Pure: stored runs plus config in, leaderboard out. Runs whose fingerprint doesn't match the manifest are excluded. */
+/** Pure: stored runs plus config in, leaderboard out. Runs whose fingerprint isn't one the manifest accepts are excluded. */
 export function buildLeaderboard(i: ScoreInput, now = new Date()): Leaderboard {
-  const frozen = new Map(i.manifest?.tests.map((t) => [t.testId, t.fingerprint]) ?? []);
+  const frozen = new Map(i.manifest?.tests.map((t) => [t.testId, acceptedFingerprints(t)]) ?? []);
   const excludedRuns: string[] = [];
   const valid = i.runs.filter((r) => {
-    if (!i.manifest || frozen.get(r.testId) === r.fingerprint) return true;
+    if (!i.manifest || frozen.get(r.testId)?.includes(r.fingerprint)) return true;
     excludedRuns.push(`${r.runId}: fingerprint does not match suites/${i.suite}/manifest.json`);
     return false;
   });

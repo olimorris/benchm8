@@ -42,7 +42,7 @@ export interface BuildRunRecordInput {
   workflowId: string;
   executionId: string;
   executionUrl: string;
-  execution: Json; // get_workflow_execution payload with data for "Benchm8 Result" and "Subject Model"
+  execution: Json; // get_workflow_execution payload with data for "Benchm8 Result" and the SUBJECT_NODES
   judgeScores: RecordedJudgeScore[];
   now?: Date;
 }
