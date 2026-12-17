@@ -1,0 +1,71 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+export const ROOT = resolve(import.meta.dirname, '..');
+export const PROJECT_ID = 'sTv6IPgwxoLsefuW'; // tdr project "Benchm8"
+export const TEST_TAG = 'benchm8-test';
+export const JUDGE_WORKFLOW = 'Benchm8 · judge';
+export const DEFAULT_PUBLISH_URL = 'https://tdr.app.n8n.cloud/webhook/benchm8/publish';
+
+export interface SubjectModel {
+  id: string;
+  vendor: string;
+  promptPrice: number;
+  completionPrice: number;
+  supportsTemperature: boolean;
+}
+
+export interface JudgeModel {
+  id: string;
+  vendor: string;
+}
+
+export interface ModelsConfig {
+  subjects: SubjectModel[];
+  judges: JudgeModel[];
+}
+
+export function loadEnv() {
+  const envFile = resolve(ROOT, '.env');
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
+  return {
+    mcpUrl: process.env.N8N_MCP_URL || 'https://tdr.app.n8n.cloud/mcp-server/http',
+    mcpToken: process.env.N8N_MCP_TOKEN || null,
+    publishUrl: process.env.BENCHM8_PUBLISH_URL || DEFAULT_PUBLISH_URL,
+  };
+}
+
+export class UsageError extends Error {}
+
+/** freeze and run talk to tdr over MCP and need a token; score and publish do not. */
+export function requireMcpToken(token: string | null, command: string): string {
+  if (token) return token;
+  throw new UsageError(
+    `benchm8 ${command} needs N8N_MCP_TOKEN (a tdr MCP access token) in .env.\n` +
+      `Without one, another runner (for example Claude Code with its n8n MCP connection) can write ` +
+      `suites/<suite>/ and results/<suite>/runs.jsonl in the format in docs/run-record.md; score and publish work from those files.`,
+  );
+}
+
+export function loadModels(): ModelsConfig {
+  return JSON.parse(readFileSync(resolve(ROOT, 'config/models.json'), 'utf8'));
+}
+
+export const suiteDir = (suite: string) => resolve(ROOT, 'suites', suite);
+export const resultsDir = (suite: string) => resolve(ROOT, 'results', suite);
+
+/** For a model not in models.json (release day), read vendor, prices and temperature support from OpenRouter. */
+export async function lookupOpenRouterModel(id: string): Promise<SubjectModel> {
+  const res = await fetch('https://openrouter.ai/api/v1/models');
+  if (!res.ok) throw new Error(`OpenRouter models list failed: ${res.status}`);
+  const { data } = (await res.json()) as { data: any[] };
+  const m = data.find((x) => x.id === id);
+  if (!m) throw new Error(`${id} is not an OpenRouter model id`);
+  return {
+    id,
+    vendor: id.split('/')[0],
+    promptPrice: Number(m.pricing?.prompt ?? 0),
+    completionPrice: Number(m.pricing?.completion ?? 0),
+    supportsTemperature: (m.supported_parameters ?? []).includes('temperature'),
+  };
+}

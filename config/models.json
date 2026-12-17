@@ -1,0 +1,61 @@
+{
+  "_note": "Prices are USD per token, copied from https://openrouter.ai/api/v1/models on 2026-12-17. Edit them to re-price; run `benchm8 score` again afterwards.",
+  "subjects": [
+    {
+      "id": "anthropic/claude-haiku-5.5",
+      "vendor": "anthropic",
+      "promptPrice": 1e-7,
+      "completionPrice": 5e-7,
+      "supportsTemperature": false
+    },
+    {
+      "id": "openai/gpt-6-luna",
+      "vendor": "openai",
+      "promptPrice": 1e-7,
+      "completionPrice": 5e-7,
+      "supportsTemperature": false
+    },
+    {
+      "id": "google/gemini-3.8-flash",
+      "vendor": "google",
+      "promptPrice": 8.25e-7,
+      "completionPrice": 0.000004125,
+      "supportsTemperature": true
+    },
+    {
+      "id": "google/gemini-3.5-flash-lite",
+      "vendor": "google",
+      "promptPrice": 3e-7,
+      "completionPrice": 0.0000025,
+      "supportsTemperature": true
+    },
+    {
+      "id": "deepseek/deepseek-v4.1-flash",
+      "vendor": "deepseek",
+      "promptPrice": 5e-8,
+      "completionPrice": 4.8e-7,
+      "supportsTemperature": true
+    },
+    {
+      "id": "qwen/qwen4-35b-a3b",
+      "vendor": "qwen",
+      "promptPrice": 2e-8,
+      "completionPrice": 1.5e-7,
+      "supportsTemperature": true
+    }
+  ],
+  "judges": [
+    {
+      "id": "anthropic/claude-opus-5.5",
+      "vendor": "anthropic"
+    },
+    {
+      "id": "openai/gpt-6.2-sol",
+      "vendor": "openai"
+    },
+    {
+      "id": "google/gemini-4-carbon",
+      "vendor": "google"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+import { fingerprint } from './fingerprint.ts';
+import { TRIGGER_NODE } from './mcp.ts';
+
+type Json = Record<string, any>;
+
+export interface ManifestTest {
+  testId: string;
+  workflowId: string;
+  name: string;
+  category: string;
+  fingerprint: string;
+}
+
+export interface Manifest {
+  suite: string;
+  projectId: string;
+  frozenAt: string;
+  tests: ManifestTest[];
+}
+
+/** testId comes from the trigger's webhook path "benchm8/<category>-<slug>". */
+export function testIdOf(workflow: Json): string {
+  const trigger = (workflow.nodes ?? []).find((n: Json) => n.name === TRIGGER_NODE);
+  const path = String(trigger?.parameters?.path ?? '');
+  const id = path.replace(/^\/?benchm8\//, '');
+  if (!id || id === path) throw new Error(`workflow "${workflow.name}" has no "${TRIGGER_NODE}" with path benchm8/<testId>`);
+  return id;
+}
+
+export function manifestEntry(workflow: Json): ManifestTest {
+  const testId = testIdOf(workflow);
+  return {
+    testId,
+    workflowId: String(workflow.id),
+    name: String(workflow.name),
+    category: testId.split('-')[0],
+    fingerprint: fingerprint(workflow as any),
+  };
+}
+
+/** Tests whose live workflow no longer matches the frozen fingerprint, or has gone. */
+export function driftedTests(manifest: Manifest, live: Map<string, Json>): Array<{ testId: string; reason: string }> {
+  return manifest.tests.flatMap((t) => {
+    const wf = live.get(t.workflowId);
+    if (!wf) return [{ testId: t.testId, reason: 'workflow not found' }];
+    const now = fingerprint(wf as any);
+    return now === t.fingerprint ? [] : [{ testId: t.testId, reason: `live ${now.slice(0, 19)}... != frozen ${t.fingerprint.slice(0, 19)}...` }];
+  });
+}
