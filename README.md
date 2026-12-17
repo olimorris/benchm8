@@ -1,4 +1,9 @@
-# Benchm8
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/benchm8-logo-dark.svg">
+    <img src="docs/images/benchm8-logo-light.svg" alt="Benchm8" height="48">
+  </picture>
+</h1>
 
 Benchm8 is an n8n benchmark for new LLMs. It answers one question for an n8n customer: how will new model X from company Y improve the business processes I run in n8n?
 
