@@ -9,6 +9,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
 
 src, out = sys.argv[1], sys.argv[2]
 # Label placement per model, to keep labels clear of neighbouring points.
@@ -28,7 +29,13 @@ for r in rows:
                 xytext=(dx, dy), fontsize=7.5, ha=ha, va=va)
 ax.set_xscale("log")
 ax.margins(x=0.08)
+ax.xaxis.set_major_locator(FixedLocator([0.0005, 0.001, 0.002, 0.005, 0.01, 0.02]))
+ax.xaxis.set_minor_locator(NullLocator())
+ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"${v:g}"))
 ax.set_xlabel("Token cost per business case (USD, log scale)")
+ax.annotate("cheaper", xy=(0.02, -0.17), xytext=(0.15, -0.17), xycoords="axes fraction",
+            textcoords="axes fraction", fontsize=8, va="center", ha="left",
+            arrowprops=dict(arrowstyle="->", color="#444444"))
 ax.set_ylabel("Accuracy A (%)")
 ax.set_ylim(0, 100)
 ax.grid(True, which="major", color="#dddddd", linewidth=0.6)

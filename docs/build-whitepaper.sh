@@ -2,8 +2,8 @@
 # Builds docs/Benchm8-whitepaper.pdf from docs/whitepaper.md (needs pandoc, xelatex and perl).
 # whitepaper.md is the single source: the title and byline lines are dropped (whitepaper.yaml
 # carries them), the Abstract section moves into the YAML abstract field, hand-written section
-# numbers are stripped (LaTeX numbers sections), References gets the citeproc list, and the
-# Appendix heading switches LaTeX to appendix numbering. Each table gets a \needspace so
+# numbers are stripped (LaTeX numbers sections), References gets the citeproc list, and appendix
+# headings become unnumbered "Appendix A: ..." headings on a new page. Each table gets a \needspace so
 # longtable does not split short tables across pages.
 set -e
 cd "$(dirname "$0")"
@@ -14,8 +14,7 @@ perl -0777 -ne '
     open(my $fh, ">", ".whitepaper.abstract.yaml"); print $fh "abstract: |\n$a\n"; close $fh;
   } else { die "no Abstract section\n" }
   s/^## References\s*$/## References {-}\n\n::: {#refs}\n:::/m;
-  s/^## Appendix [A-Z]\. /\\clearpage\n\\appendix\n\n## /m;
-  s/^## Appendix [A-Z]\. /## /mg;
+  s/^## Appendix ([A-Z])\. (.*)$/\\clearpage\n\n## Appendix $1: $2 {-}/mg;
   s/^(#{2,3}) [0-9]+(?:\.[0-9]+)*\.? /$1 /mg;
   s/\n\n(?=\|[^\n]*\n\|[-|]+\|\n)/\n\n\\needspace{15\\baselineskip}\n\n/g;
   print;
