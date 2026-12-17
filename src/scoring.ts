@@ -1,12 +1,11 @@
-/** Benchm8 scoring. Fixed anchors: a model's score never depends on which other models are on the board. */
-
-export const ANCHORS = {
-  costBest: 0.0001, // USD per task that scores C = 1
-  costWorst: 1, // USD per task that scores C = 0
-  secsBest: 0.5, // seconds per task that scores S = 1
-  secsWorst: 120, // seconds per task that scores S = 0
-  efficiencyWeight: 0.3, // w in Accuracy x (1 - w + w x E)
-} as const;
+/**
+ * Benchm8 scoring v2: all-in cost per business case.
+ *
+ * The unit on both sides is the business case. Per case, K = token cost per case + lambda x model secs per case
+ * + (1 - A_case) x h, where token cost per case = run cost / cases in the test and h is the cost of a person fixing
+ * one failed case. The headline is K per 1,000 business outcomes in USD, lower is better. K depends only on a model's
+ * own runs and published constants, so adding a model never moves another model's numbers.
+ */
 
 export interface JudgeScore {
   judgeModel: string;
@@ -23,31 +22,314 @@ export interface RunAccuracyInput {
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-/** (pointsScored + judgeFraction x judge.points) / (pointsAvailable + judge.points). */
+/** Mean total/max over judges that returned a usable score (max > 0); 0 when none did. */
+export function judgeFraction(judgeScores: JudgeScore[]): number {
+  const valid = judgeScores.filter((s) => s.max > 0);
+  return valid.length ? valid.reduce((sum, s) => sum + s.total / s.max, 0) / valid.length : 0;
+}
+
+/**
+ * v1 per-run accuracy, stored on each run record as `accuracy`:
+ * (pointsScored + judgeFraction x judge.points) / (pointsAvailable + judge.points). Scoring v2 does not read it.
+ */
 export function runAccuracy(r: RunAccuracyInput): number {
   const judgePoints = r.judgePoints ?? 0;
-  const valid = r.judgeScores.filter((s) => s.max > 0);
-  const judgeFraction = valid.length ? valid.reduce((sum, s) => sum + s.total / s.max, 0) / valid.length : 0;
   const denominator = r.pointsAvailable + judgePoints;
   if (denominator <= 0) return 0;
-  return clamp01((r.pointsScored + judgeFraction * judgePoints) / denominator);
+  return clamp01((r.pointsScored + judgeFraction(r.judgeScores) * judgePoints) / denominator);
 }
 
-/** Log-scaled position between two anchors: 1 at best or better, 0 at worst or worse. */
-function logScore(value: number, best: number, worst: number): number {
-  if (value <= best) return 1;
-  return clamp01(1 - Math.log(value / best) / Math.log(worst / best));
+// ---------- configuration ----------
+
+export interface ScoringConfig {
+  /** h: USD cost of a person spotting and fixing one failed business case, per category. */
+  failureCostUsd: Record<string, number>;
+  /** lambda: USD per second of model time. 0 keeps speed out of K. */
+  lambdaUsdPerSec: number;
+  /** Runs expected per (model, test). Fewer marks the model incomplete; a case needs all of them to count for pass^3. */
+  runsPerTest: number;
+  bootstrap: { resamples: number; seed: number; ci: number };
 }
 
-export const costScore = (usdPerTask: number) => logScore(usdPerTask, ANCHORS.costBest, ANCHORS.costWorst);
-export const speedScore = (secsPerTask: number) => logScore(secsPerTask, ANCHORS.secsBest, ANCHORS.secsWorst);
+/** testId -> the business cases of that test, each a list of indices into the run record's checks[]. */
+export type CaseMap = Record<string, { cases: Array<{ name: string; checks: number[] }> }>;
 
-export function benchm8Score(accuracy: number, costUsd: number, secs: number) {
-  const C = costScore(costUsd);
-  const S = speedScore(secs);
-  const E = (C + S) / 2;
-  const w = ANCHORS.efficiencyWeight;
-  return { C, S, E, score: accuracy * (1 - w + w * E) };
+// ---------- per run: business case outcomes ----------
+
+/** The slice of a run record that scoring v2 reads. costUsd is the (re-priced) run cost, null when tokens are unknown. */
+export interface ScorableRun {
+  model: string;
+  testId: string;
+  category: string;
+  run: number;
+  checks: Array<{ passed: boolean }>;
+  pointsAvailable: number;
+  judgePoints: number | null;
+  judgeScores: JudgeScore[];
+  costUsd: number | null;
+  secs: number | null;
+}
+
+export interface CaseOutcome {
+  /** Deterministic pass: every check in the case passed (Bongard: every query label right). Feeds pass^3. */
+  passed: boolean;
+  /** A_case in [0, 1]: deterministic credit blended with the judge fraction at the test's judge weight. */
+  accuracy: number;
+}
+
+/**
+ * The business cases of one run.
+ *  - bongard: the problem is one case. Labels are chance-corrected: credit = max(0, (labels right / L - 0.5) / 0.5).
+ *  - data: checks grouped by the case map (strict: a case passes only if all its checks pass); a data test missing
+ *    from the map falls back to one case per check.
+ *  - tooluse (and anything else): each check is already one case.
+ * Checks are matched by position, never by name: names embed the model's answer and differ between runs.
+ * Cases within a test carry equal points. The judge keeps its share of the test, J / (P + J), on every case, so
+ * A_case = (1 - w) x credit + w x judgeFraction with w = J / (P + J).
+ */
+export function caseOutcomes(run: ScorableRun, caseMap: CaseMap): CaseOutcome[] {
+  const judgePoints = run.judgePoints ?? 0;
+  const total = run.pointsAvailable + judgePoints;
+  const w = total > 0 ? judgePoints / total : 0;
+  const q = judgeFraction(run.judgeScores);
+  const blend = (credit: number) => clamp01((1 - w) * credit + w * q);
+
+  if (run.category === 'bongard') {
+    const L = run.checks.length;
+    const right = run.checks.filter((c) => c.passed).length;
+    const credit = L ? Math.max(0, (right / L - 0.5) / 0.5) : 0;
+    return [{ passed: L > 0 && right === L, accuracy: blend(credit) }];
+  }
+
+  const groups = caseGroups(run.testId, run.checks.length, caseMap);
+  return groups.map((idx) => {
+    const passed = idx.length > 0 && idx.every((i) => run.checks[i]?.passed === true);
+    return { passed, accuracy: blend(passed ? 1 : 0) };
+  });
+}
+
+/** Check indices per business case; one case per check when the test has no map, one failed case when it has no checks. */
+export function caseGroups(testId: string, checkCount: number, caseMap: CaseMap): number[][] {
+  const mapped = caseMap[testId];
+  if (mapped) return mapped.cases.map((c) => c.checks);
+  if (checkCount === 0) return [[]];
+  return Array.from({ length: checkCount }, (_, i) => [i]);
+}
+
+/** Throws unless the map's cases use every check index 0..checkCount-1 exactly once. */
+export function validateCaseMap(testId: string, checkCount: number, caseMap: CaseMap) {
+  const mapped = caseMap[testId];
+  if (!mapped) return;
+  const used = mapped.cases.flatMap((c) => c.checks).sort((a, b) => a - b);
+  const ok = used.length === checkCount && used.every((v, i) => v === i);
+  if (!ok) throw new Error(`case map for ${testId} covers checks [${used.join(',')}] but its runs have ${checkCount} checks; fix config/cases.json`);
+}
+
+// ---------- aggregation ----------
+
+export interface CategoryResult {
+  accuracy: number;
+  costPerCaseUsd: number; // NaN when no run in the category has a cost
+  secsPerCase: number;
+  medianRunSecs: number;
+  K1000: number | null;
+  pass3: number;
+  tests: number;
+  cases: number;
+  failureCostUsd: number;
+}
+
+export interface LeaderboardRow {
+  rank: number;
+  model: string;
+  K1000: number | null;
+  K1000CI: [number, number] | null;
+  accuracy: number;
+  accuracyCI: [number, number];
+  costPerCaseUsd: number;
+  secsPerCase: number;
+  medianRunSecs: number;
+  pass3: number;
+  runs: number;
+  tests: number;
+  cases: number;
+  categories: Record<string, CategoryResult>;
+  runsMissing: string[];
+  costIncomplete: boolean;
+}
+
+/** One test's runs for one model, reduced to sums the category step and the bootstrap both use. */
+interface TestTotals {
+  testId: string;
+  accSum: number; // sum of A_case over every case in every run
+  caseRuns: number; // cases x runs
+  costSum: number; // sum of run costs over costed runs
+  costedCaseRuns: number; // cases x costed runs
+  secsPerCase: Array<[value: number, weight: number]>;
+  runSecs: number[];
+  costIncomplete: boolean;
+  passAll: boolean[]; // per case: passed in every run, with all runsPerTest runs present
+}
+
+function testTotals(testId: string, runs: ScorableRun[], caseMap: CaseMap, runsPerTest: number): TestTotals {
+  const t: TestTotals = { testId, accSum: 0, caseRuns: 0, costSum: 0, costedCaseRuns: 0, secsPerCase: [], runSecs: [], costIncomplete: false, passAll: [] };
+  const outcomes = runs.map((r) => caseOutcomes(r, caseMap));
+  runs.forEach((r, k) => {
+    const cases = outcomes[k];
+    const n = cases.length;
+    t.accSum += cases.reduce((s, c) => s + c.accuracy, 0);
+    t.caseRuns += n;
+    // Token cost per case = run cost / cases in the test, so summing run costs and dividing by case-runs is the mean.
+    if (r.costUsd == null) t.costIncomplete = true;
+    else {
+      t.costSum += r.costUsd;
+      t.costedCaseRuns += n;
+    }
+    if (r.secs != null) {
+      t.secsPerCase.push([r.secs / n, n]);
+      t.runSecs.push(r.secs);
+    }
+  });
+  const n = Math.max(0, ...outcomes.map((o) => o.length));
+  t.passAll = Array.from({ length: n }, (_, i) => runs.length >= runsPerTest && outcomes.every((o) => o[i]?.passed === true));
+  return t;
+}
+
+interface CategoryNumbers {
+  accuracy: number;
+  costPerCaseUsd: number;
+  secsPerCase: number;
+  K: number; // NaN when cost is unknown
+}
+
+function categoryNumbers(tests: TestTotals[], h: number, lambda: number, secsPerCase: number): CategoryNumbers {
+  const accuracy = sum(tests.map((t) => t.accSum)) / sum(tests.map((t) => t.caseRuns));
+  const costPerCaseUsd = sum(tests.map((t) => t.costSum)) / sum(tests.map((t) => t.costedCaseRuns));
+  const speed = lambda > 0 ? lambda * secsPerCase : 0;
+  return { accuracy, costPerCaseUsd, secsPerCase, K: costPerCaseUsd + speed + (1 - accuracy) * h };
+}
+
+/**
+ * Leaderboard rows, ranked by K per 1,000 cases (lowest first; models without a K last).
+ *
+ * Categories keep equal weight: within each category, accuracy, token cost and K are means per business case
+ * (case-weighted across that category's tests); the model's figures are then the plain mean of the categories,
+ * so bongard, data and tooluse each count a third however many tests or cases they have. With a different h per
+ * category, K is the mean of the category Ks, not c + (1 - A) x h of the averaged figures.
+ *
+ * expectedTests: the suite's testIds (from the manifest); a test with fewer than runsPerTest runs lands in runsMissing.
+ * Without it, only the tests the model has runs for are checked.
+ */
+export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: ScoringConfig, expectedTests?: string[]): LeaderboardRow[] {
+  const rows = [...groupBy(runs, (r) => r.model)].map(([model, modelRuns]) => {
+    const totals = [...groupBy(modelRuns, (r) => r.testId)].map(([testId, rs]) => ({
+      category: rs[0].category,
+      totals: testTotals(testId, rs, caseMap, config.runsPerTest),
+    }));
+    const byCategory = groupBy(totals, (t) => t.category);
+    const cats = [...byCategory.keys()].sort();
+
+    const categories: Record<string, CategoryResult> = {};
+    const fixedSecs: Record<string, number> = {};
+    for (const cat of cats) {
+      const tests = byCategory.get(cat)!.map((t) => t.totals);
+      const h = failureCost(config, cat);
+      fixedSecs[cat] = weightedMedian(tests.flatMap((t) => t.secsPerCase));
+      const n = categoryNumbers(tests, h, config.lambdaUsdPerSec, fixedSecs[cat]);
+      const passAll = tests.flatMap((t) => t.passAll);
+      categories[cat] = {
+        accuracy: n.accuracy,
+        costPerCaseUsd: n.costPerCaseUsd,
+        secsPerCase: n.secsPerCase,
+        medianRunSecs: median(tests.flatMap((t) => t.runSecs)),
+        K1000: Number.isFinite(n.K) ? 1000 * n.K : null,
+        pass3: passAll.filter(Boolean).length / passAll.length,
+        tests: tests.length,
+        cases: passAll.length,
+        failureCostUsd: h,
+      };
+    }
+
+    const catValues = cats.map((c) => categories[c]);
+    const K = mean(catValues.map((c) => (c.K1000 == null ? NaN : c.K1000 / 1000)));
+    const ci = bootstrap(cats.map((c) => byCategory.get(c)!.map((t) => t.totals)), cats, config, fixedSecs, model);
+
+    const expected = expectedTests ?? totals.map((t) => t.totals.testId);
+    const counts = new Map([...groupBy(modelRuns, (r) => r.testId)].map(([id, rs]) => [id, rs.length]));
+    const runsMissing = expected
+      .filter((id) => (counts.get(id) ?? 0) < config.runsPerTest)
+      .map((id) => `${id}: ${counts.get(id) ?? 0}/${config.runsPerTest} runs`);
+
+    return {
+      rank: 0,
+      model,
+      K1000: Number.isFinite(K) ? 1000 * K : null,
+      K1000CI: Number.isFinite(K) ? ci.K1000 : null,
+      accuracy: mean(catValues.map((c) => c.accuracy)),
+      accuracyCI: ci.accuracy,
+      costPerCaseUsd: mean(catValues.map((c) => c.costPerCaseUsd)),
+      secsPerCase: mean(catValues.map((c) => c.secsPerCase)),
+      medianRunSecs: mean(catValues.map((c) => c.medianRunSecs)),
+      pass3: mean(catValues.map((c) => c.pass3)),
+      runs: modelRuns.length,
+      tests: totals.length,
+      cases: sum(catValues.map((c) => c.cases)),
+      categories,
+      runsMissing,
+      costIncomplete: totals.some((t) => t.totals.costIncomplete),
+    } satisfies LeaderboardRow;
+  });
+
+  rows.sort((a, b) => (a.K1000 ?? Infinity) - (b.K1000 ?? Infinity) || b.accuracy - a.accuracy);
+  rows.forEach((row, i) => (row.rank = i + 1));
+  return rows;
+}
+
+export function failureCost(config: ScoringConfig, category: string): number {
+  const h = config.failureCostUsd[category] ?? config.failureCostUsd.default;
+  if (typeof h !== 'number') throw new Error(`no failure cost (h) for category "${category}" in the scoring config`);
+  return h;
+}
+
+/**
+ * Percentile intervals on K1000 and accuracy, clustered by test: each resample draws, within every category, as many
+ * tests as it has, with replacement, keeping each test's runs together. A and token cost come from the same draw, so
+ * K's interval reflects their correlation. h, lambda and the speed term are held fixed. Seeded, so reproducible.
+ */
+function bootstrap(testsByCat: TestTotals[][], cats: string[], config: ScoringConfig, secs: Record<string, number>, salt: string) {
+  const { resamples, seed, ci } = config.bootstrap;
+  const rand = mulberry32(seed ^ hash(salt));
+  const ks: number[] = [];
+  const accs: number[] = [];
+  for (let b = 0; b < resamples; b++) {
+    let kSum = 0;
+    let aSum = 0;
+    testsByCat.forEach((tests, ci_) => {
+      const draw = tests.map(() => tests[Math.floor(rand() * tests.length)]);
+      const n = categoryNumbers(draw, failureCost(config, cats[ci_]), config.lambdaUsdPerSec, secs[cats[ci_]]);
+      kSum += n.K;
+      aSum += n.accuracy;
+    });
+    ks.push((1000 * kSum) / testsByCat.length);
+    accs.push(aSum / testsByCat.length);
+  }
+  const lo = (1 - ci) / 2;
+  const interval = (xs: number[]): [number, number] => {
+    const s = xs.filter(Number.isFinite).sort((a, b) => a - b);
+    return [quantile(s, lo), quantile(s, 1 - lo)];
+  };
+  return { K1000: interval(ks), accuracy: interval(accs) };
+}
+
+// ---------- small helpers ----------
+
+/** Linear-interpolated quantile of an ascending array. */
+export function quantile(sorted: number[], p: number): number {
+  if (!sorted.length) return NaN;
+  const pos = (sorted.length - 1) * p;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
 }
 
 export function median(values: number[]): number {
@@ -57,72 +339,30 @@ export function median(values: number[]): number {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : NaN);
-
-/** The slice of a run record that scoring reads. */
-export interface ScorableRun {
-  model: string;
-  testId: string;
-  category: string;
-  accuracy: number;
-  costUsd: number | null;
-  secs: number | null;
+/** Median where each value counts weight times (weights are case counts, so whole numbers). */
+function weightedMedian(pairs: Array<[number, number]>): number {
+  return median(pairs.flatMap(([v, w]) => Array<number>(w).fill(v)));
 }
 
-export interface LeaderboardRow {
-  rank: number;
-  model: string;
-  benchm8: number;
-  accuracy: number;
-  costPerTaskUsd: number;
-  secsPerTask: number;
-  C: number;
-  S: number;
-  E: number;
-  runs: number;
-  tests: number;
-  categories: Record<string, number>;
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+const mean = (values: number[]) => (values.length ? sum(values) / values.length : NaN);
+
+function mulberry32(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
-/**
- * Every category (bongard, data, tooluse) weighs the same in all three pillars, however many tests or runs it has.
- * Per model:
- *  - accuracy = mean of the category accuracies; a category's accuracy = mean over its tests of each test's mean run
- *    accuracy, so every test weighs the same within its category however many runs it has
- *  - cost per task = mean of the category mean costs per run
- *  - secs per task = mean of the category median Subject Model seconds per run
- */
-export function leaderboard(runs: ScorableRun[]): LeaderboardRow[] {
-  const byModel = groupBy(runs, (r) => r.model);
-
-  const rows = [...byModel].map(([model, modelRuns]) => {
-    const byCategory = groupBy(modelRuns, (r) => r.category);
-    const categories: Record<string, number> = {};
-    const categoryCosts: number[] = [];
-    const categorySecs: number[] = [];
-    for (const [cat, catRuns] of byCategory) {
-      categories[cat] = mean([...groupBy(catRuns, (r) => r.testId).values()].map((rs) => mean(rs.map((r) => r.accuracy))));
-      const cost = mean(catRuns.flatMap((r) => (r.costUsd == null ? [] : [r.costUsd])));
-      const secs = median(catRuns.flatMap((r) => (r.secs == null ? [] : [r.secs])));
-      if (!Number.isNaN(cost)) categoryCosts.push(cost);
-      if (!Number.isNaN(secs)) categorySecs.push(secs);
-    }
-    const accuracy = mean(Object.values(categories));
-    const costPerTaskUsd = mean(categoryCosts);
-    const secsPerTask = mean(categorySecs);
-    // A model with no cost or timing data gets the worst efficiency rather than a free pass.
-    const { C, S, E, score } = benchm8Score(
-      accuracy,
-      Number.isNaN(costPerTaskUsd) ? ANCHORS.costWorst : costPerTaskUsd,
-      Number.isNaN(secsPerTask) ? ANCHORS.secsWorst : secsPerTask,
-    );
-    const tests = new Set(modelRuns.map((r) => r.testId)).size;
-    return { rank: 0, model, benchm8: score, accuracy, costPerTaskUsd, secsPerTask, C, S, E, runs: modelRuns.length, tests, categories };
-  });
-
-  rows.sort((a, b) => b.benchm8 - a.benchm8);
-  rows.forEach((row, i) => (row.rank = i + 1));
-  return rows;
+/** Per-model salt so models get independent but reproducible draws, unaffected by which other models are scored. */
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
 }
 
 function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {

@@ -57,7 +57,7 @@ One JSON object per line, one line per (model, test, run). A run is written only
 | `pointsAvailable` | number | from "Benchm8 Result" |
 | `judgePoints` | number or null | `judge.points` from "Benchm8 Result", `null` when `judge` is null |
 | `judgeScores` | array | one `{ judgeModel, total, max, scores?, executionId? }` per judge, from "Benchm8 Judge Result"; `[]` when no judge block |
-| `accuracy` | number 0-1 | `(pointsScored + f x judgePoints) / (pointsAvailable + judgePoints)`, f = mean of `total/max` over judges (0 when none) |
+| `accuracy` | number 0-1 | v1 run accuracy, `(pointsScored + f x judgePoints) / (pointsAvailable + judgePoints)`, f = mean of `total/max` over judges (0 when none); kept for reference, scoring v2 recomputes per case from `checks` |
 | `checks` | array | `checks` from "Benchm8 Result" |
 | `output` | string | `output` from "Benchm8 Result" |
 | `subjectCalls` | integer | number of "Subject Model" runs in the execution |
@@ -157,4 +157,26 @@ Example record (pretty-printed here; in the file it is one line):
 
 ## results/<suite>/leaderboard.json
 
-Written by `benchm8 score`: `{ suite, generatedAt, anchors, rows }`. Each row: `rank, model, benchm8, accuracy, costPerTaskUsd, secsPerTask, C, S, E, runs, tests, categories` (category -> accuracy). Every category weighs the same, however many tests or runs it has. Per model: `accuracy` is the mean of the category accuracies, each category accuracy (in `categories`) being the mean over its tests of each test's mean run accuracy; `costPerTaskUsd` is the mean of the category mean `costUsd` per run; `secsPerTask` is the mean of the category median `secs` per run.
+Written by `benchm8 score` from `runs.jsonl`, `config/models.json` (prices and the `scoring` section) and `config/cases.json`. The raw runs are never changed, so changing a price, h, λ or a case map and scoring again re-scores everything.
+
+`{ suite, generatedAt, method, constants, strictDataCases, excludedRuns, rows }`
+
+- `constants`: the `scoring` section used (h per category, λ, runs per test, bootstrap resamples, seed and interval).
+- `strictDataCases`: true when every data test has a case map.
+- `excludedRuns`: runs left out because their fingerprint doesn't match the suite manifest.
+
+Each row, ranked by `K1000` ascending:
+
+| field | meaning |
+|---|---|
+| `K1000`, `K1000CI` | all-in USD per 1,000 business cases, and its 95% interval; null when a category has no costed run |
+| `accuracy`, `accuracyCI` | mean case accuracy over the three categories, and its 95% interval |
+| `costPerCaseUsd` | mean token cost per case (run cost / cases in the test), averaged over categories |
+| `secsPerCase`, `medianRunSecs` | median model seconds per case and per run, averaged over categories |
+| `pass3` | share of cases that pass in all three runs, averaged over categories |
+| `categories` | per category: `accuracy, costPerCaseUsd, secsPerCase, medianRunSecs, K1000, pass3, tests, cases, failureCostUsd` |
+| `runs`, `tests`, `cases` | counts behind the row |
+| `runsMissing` | tests with fewer runs than `runsPerTest`; the row is still scored |
+| `costIncomplete` | some run had no token usage, so its cost is left out of the mean |
+
+Intervals resample tests with replacement within each category (a test's runs stay together), 10,000 times with a fixed seed.

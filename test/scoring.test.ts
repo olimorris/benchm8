@@ -1,10 +1,37 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { benchm8Score, costScore, leaderboard, runAccuracy, speedScore, type ScorableRun } from '../src/scoring.ts';
+import { caseOutcomes, leaderboard, runAccuracy, validateCaseMap, type CaseMap, type ScorableRun, type ScoringConfig } from '../src/scoring.ts';
+import { buildLeaderboard, runCost } from '../src/commands/score.ts';
+import type { RunRecord } from '../src/runs.ts';
 
-const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
+const close = (actual: number | null, expected: number, eps = 1e-9) =>
+  assert.ok(actual != null && Math.abs(actual - expected) < eps, `${actual} != ${expected}`);
 
-test('accuracy blends deterministic points with the mean judge fraction', () => {
+const config: ScoringConfig = {
+  failureCostUsd: { bongard: 1, data: 5, tooluse: 5 },
+  lambdaUsdPerSec: 0,
+  runsPerTest: 3,
+  bootstrap: { resamples: 500, seed: 7, ci: 0.95 },
+};
+
+/** A run with the given check outcomes and no judge; points are irrelevant to v2 except P for the judge weight. */
+const run = (o: Partial<ScorableRun> & { passed: boolean[] }): ScorableRun => ({
+  model: 'm',
+  testId: 'tooluse-a',
+  category: (o.testId ?? 'tooluse-a').split('-')[0],
+  run: 1,
+  checks: o.passed.map((passed) => ({ passed })),
+  pointsAvailable: o.passed.length,
+  judgePoints: null,
+  judgeScores: [],
+  costUsd: 0.01,
+  secs: 2,
+  ...o,
+});
+
+const three = (o: Partial<ScorableRun> & { passed: boolean[] }) => [1, 2, 3].map((r) => run({ ...o, run: r }));
+
+test('v1 run accuracy blends deterministic points with the mean judge fraction', () => {
   // judges give 6/9 and 9/9 -> fraction 0.8333; (6 + 0.8333 x 3) / (7 + 3) = 0.85
   const acc = runAccuracy({
     pointsScored: 6,
@@ -15,79 +42,147 @@ test('accuracy blends deterministic points with the mean judge fraction', () => 
   close(acc, 0.85);
 });
 
-test('accuracy of a test without a judge block is points scored over points available', () => {
-  close(runAccuracy({ pointsScored: 3, pointsAvailable: 4, judgePoints: null, judgeScores: [] }), 0.75);
+test('a Bongard problem is one case whose labels only score above chance', () => {
+  const credit = (right: number) => caseOutcomes(run({ testId: 'bongard-x', passed: [0, 1, 2, 3].map((i) => i < right) }), {});
+  assert.equal(credit(4).length, 1);
+  close(credit(0)[0].accuracy, 0);
+  close(credit(2)[0].accuracy, 0);
+  close(credit(3)[0].accuracy, 0.5);
+  close(credit(4)[0].accuracy, 1);
+  assert.equal(credit(3)[0].passed, false);
+  assert.equal(credit(4)[0].passed, true);
 });
 
-test('cost score is 1 at $0.0001, 0.5 at $0.01 and 0 at $1 or more', () => {
-  close(costScore(0.0001), 1);
-  close(costScore(0.01), 0.5);
-  close(costScore(1), 0);
-  close(costScore(5), 0);
-  close(costScore(0), 1);
+test('the judged rule keeps its share of the Bongard case: J / (P + J)', () => {
+  // 3 of 4 labels -> credit 0.5; judge 1/2 -> 0.5; P = 4, J = 1.5: (4 x 0.5 + 1.5 x 0.5) / 5.5 = 0.5
+  // 4 of 4, judge 0 -> 4 / 5.5
+  const judged = (right: number, total: number) =>
+    caseOutcomes(
+      run({ testId: 'bongard-x', passed: [0, 1, 2, 3].map((i) => i < right), judgePoints: 1.5, judgeScores: [{ judgeModel: 'j', total, max: 2 }] }),
+      {},
+    )[0].accuracy;
+  close(judged(3, 1), 0.5);
+  close(judged(4, 0), 4 / 5.5);
 });
 
-test('speed score is 0.5 at the geometric midpoint of 0.5s and 120s, and 0 at 120s', () => {
-  close(speedScore(0.5 * Math.sqrt(240)), 0.5);
-  close(speedScore(120), 0);
-  close(speedScore(0.1), 1);
+const dataMap: CaseMap = { 'data-x': { cases: [{ name: 'list', checks: [0, 1] }, { name: 'total', checks: [2] }] } };
+
+test('a data case passes only when every check in it passes', () => {
+  const cases = caseOutcomes(run({ testId: 'data-x', passed: [true, false, true] }), dataMap);
+  assert.deepEqual(cases.map((c) => c.passed), [false, true]);
+  assert.deepEqual(cases.map((c) => c.accuracy), [0, 1]);
 });
 
-test('Benchm8 = accuracy x (0.7 + 0.3 x E)', () => {
-  // C = 0.5, S = 0.5 -> E = 0.5 -> 0.85 x 0.85
-  close(benchm8Score(0.85, 0.01, 0.5 * Math.sqrt(240)).score, 0.7225);
+test('checks are grouped by position, whatever their names say', () => {
+  const r = run({ testId: 'data-x', passed: [true, true, false] });
+  r.checks = [{ passed: true, name: 'query-4 is left (model: right)' }, { passed: true, name: 'FAILED: total' }, { passed: false, name: 'list' }] as any;
+  assert.deepEqual(caseOutcomes(r, dataMap).map((c) => c.passed), [true, false]);
 });
 
-const r = (model: string, testId: string, accuracy: number, costUsd: number | null = 0.001, secs: number | null = 2): ScorableRun => ({
-  model, testId, category: testId.split('-')[0], accuracy, costUsd, secs,
+test('a test without a case map scores one case per check', () => {
+  assert.deepEqual(caseOutcomes(run({ testId: 'data-y', passed: [true, false, true] }), dataMap).map((c) => c.passed), [true, false, true]);
 });
 
-test('every test weighs the same within its category, however many runs it has', () => {
-  const [row] = leaderboard([r('m', 'data-a', 1), r('m', 'data-a', 1), r('m', 'data-a', 1), r('m', 'data-b', 0)]);
-  close(row.categories.data, 0.5);
-  close(row.accuracy, 0.5);
+test('a case map that no longer fits the runs is rejected', () => {
+  assert.doesNotThrow(() => validateCaseMap('data-x', 3, dataMap));
+  assert.throws(() => validateCaseMap('data-x', 4, dataMap), /data-x/);
+  assert.throws(() => validateCaseMap('data-x', 3, { 'data-x': { cases: [{ name: 'a', checks: [0, 0, 2] }] } }), /data-x/);
 });
 
-test('every category weighs the same in overall accuracy, however many tests it has', () => {
-  // bongard has two tests at 100%, data one at 0%: category-weighted 0.5, not test-weighted 0.667
-  const [row] = leaderboard([r('m', 'bongard-a', 1), r('m', 'bongard-b', 1), r('m', 'data-c', 0)]);
-  close(row.categories.bongard, 1);
-  close(row.categories.data, 0);
-  close(row.accuracy, 0.5);
+test('token cost per case is the run cost split over the cases in the test, and cases weigh the same in a category', () => {
+  // tooluse-a: 1 case, $0.04/run, fails; tooluse-b: 3 cases, $0.03/run ($0.01/case), all pass
+  // per case: cost (0.04 + 3 x 0.01) / 4 = 0.0175; accuracy 3/4 (a test-weighted mean would give 0.5)
+  const [row] = leaderboard(
+    [...three({ testId: 'tooluse-a', passed: [false], costUsd: 0.04 }), ...three({ testId: 'tooluse-b', passed: [true, true, true], costUsd: 0.03 })],
+    {},
+    config,
+  );
+  close(row.costPerCaseUsd, 0.0175);
+  close(row.accuracy, 0.75);
+  close(row.K1000, 1000 * (0.0175 + 0.25 * 5));
 });
 
-test('every category weighs the same in cost and speed, however many runs it has', () => {
-  // bongard: 3 runs, mean cost 0.002, median 2s; data: 1 run, 0.010, 10s
-  // category-weighted: cost (0.002 + 0.010) / 2 = 0.006, secs (2 + 10) / 2 = 6
-  // (run-weighted would give cost 0.004 and median 2.5s)
-  const [row] = leaderboard([
-    r('m', 'bongard-a', 1, 0.001, 1),
-    r('m', 'bongard-a', 1, 0.002, 2),
-    r('m', 'bongard-b', 1, 0.003, 3),
-    r('m', 'data-c', 1, 0.01, 10),
-  ]);
-  close(row.costPerTaskUsd, 0.006);
-  close(row.secsPerTask, 6);
+test('each category counts a third of K and accuracy, with its own failure cost', () => {
+  // bongard: 2 problems right, h = 1; tooluse: 1 case of 1 wrong, h = 5; data: 4 cases right
+  const runs = [
+    ...three({ testId: 'bongard-a', passed: [true, true, true, true], costUsd: 0 }),
+    ...three({ testId: 'bongard-b', passed: [true, true, true, true], costUsd: 0 }),
+    ...three({ testId: 'tooluse-a', passed: [false], costUsd: 0 }),
+    ...three({ testId: 'data-a', passed: [true, true, true, true], costUsd: 0 }),
+  ];
+  const [row] = leaderboard(runs, {}, config);
+  close(row.accuracy, 2 / 3);
+  close(row.K1000, (1000 * 5) / 3);
+  close(row.categories.tooluse.K1000, 5000);
 });
 
-test('within a category, speed is the median run time and cost the mean run cost', () => {
-  const [row] = leaderboard([r('m', 'data-a', 1, 0.001, 1), r('m', 'data-a', 1, 0.002, 2), r('m', 'data-a', 1, 0.006, 100)]);
-  close(row.secsPerTask, 2);
-  close(row.costPerTaskUsd, 0.003);
+test('pass^3 counts a case only if it passes in all three runs', () => {
+  const runs = [
+    run({ passed: [true, true], run: 1 }),
+    run({ passed: [true, false], run: 2 }),
+    run({ passed: [true, true], run: 3 }),
+    run({ testId: 'tooluse-b', passed: [true], run: 1 }), // only one run: cannot pass^3
+  ];
+  const [row] = leaderboard(runs, {}, config);
+  close(row.pass3, 1 / 3);
+  assert.deepEqual(row.runsMissing, ['tooluse-b: 1/3 runs']);
 });
 
-test('adding a model never changes the scores of models already on the board', () => {
-  const before = leaderboard([r('a', 'data-x', 0.8, 0.002, 3)]);
-  const after = leaderboard([r('a', 'data-x', 0.8, 0.002, 3), r('b', 'data-x', 1, 0.00001, 0.2), r('c', 'data-x', 0.1, 3, 200)]);
-  close(after.find((row) => row.model === 'a')!.benchm8, before[0].benchm8);
+test('a suite test the model never ran is listed as missing', () => {
+  const [row] = leaderboard(three({ passed: [true] }), {}, config, ['tooluse-a', 'tooluse-z']);
+  assert.deepEqual(row.runsMissing, ['tooluse-z: 0/3 runs']);
 });
 
-test('rows are ranked by Benchm8 score, best first', () => {
-  const rows = leaderboard([r('slow', 'data-x', 0.9, 0.5, 100), r('fast', 'data-x', 0.9, 0.0001, 0.5)]);
-  assert.deepEqual(rows.map((row) => [row.rank, row.model]), [[1, 'fast'], [2, 'slow']]);
+test('rows rank by K, lowest first, and a model with an uncosted category has no K and ranks last', () => {
+  const rows = leaderboard(
+    [
+      ...three({ model: 'nocost', passed: [true], costUsd: null }),
+      ...three({ model: 'pricey', passed: [true], costUsd: 0.5 }),
+      ...three({ model: 'cheap', passed: [true], costUsd: 0.001 }),
+    ],
+    {},
+    config,
+  );
+  assert.deepEqual(rows.map((r) => [r.rank, r.model]), [[1, 'cheap'], [2, 'pricey'], [3, 'nocost']]);
+  assert.equal(rows[2].K1000, null);
+  assert.equal(rows[2].costIncomplete, true);
 });
 
-test('a model with no cost or timing data gets the worst efficiency, not the best', () => {
-  const [row] = leaderboard([r('m', 'data-a', 1, null, null)]);
-  close(row.benchm8, 0.7);
+test('lambda prices model seconds per case into K', () => {
+  const [row] = leaderboard(three({ passed: [true, true], secs: 10, costUsd: 0 }), {}, { ...config, lambdaUsdPerSec: 0.001 });
+  close(row.K1000, 1000 * 0.001 * 5);
+});
+
+const spread = (model: string) =>
+  ['a', 'b', 'c', 'd', 'e'].flatMap((t, i) => three({ model, testId: `tooluse-${t}`, passed: [i % 2 === 0], costUsd: 0.001 * (i + 1) }));
+
+test('intervals come from resampling tests and contain the point estimate', () => {
+  const [row] = leaderboard(spread('m'), {}, config);
+  const [lo, hi] = row.K1000CI!;
+  assert.ok(lo < row.K1000! && row.K1000! < hi, `${lo} < ${row.K1000} < ${hi}`);
+  assert.ok(row.accuracyCI[0] < row.accuracy && row.accuracy < row.accuracyCI[1]);
+  assert.deepEqual(leaderboard(spread('m'), {}, config)[0].K1000CI, row.K1000CI, 'same seed, same interval');
+});
+
+test('adding a model never changes the numbers of models already on the board', () => {
+  const before = leaderboard(spread('a'), {}, config)[0];
+  const after = leaderboard([...spread('a'), ...spread('b').map((r) => ({ ...r, costUsd: 3 }))], {}, config).find((r) => r.model === 'a')!;
+  assert.deepEqual(after, before);
+});
+
+const record = (o: Partial<RunRecord>): RunRecord =>
+  ({ ...run({ passed: [true] }), runId: 'r', suite: 'v1', fingerprint: 'sha256:a', promptTokens: 1000, completionTokens: 100, costUsd: 99, ...o }) as RunRecord;
+
+test('scoring re-prices runs from the configured prices and drops runs from a changed workflow', () => {
+  const subjects = [{ id: 'm', vendor: 'v', promptPrice: 1e-6, completionPrice: 1e-5, supportsTemperature: true }];
+  close(runCost(record({}), subjects), 0.002);
+  close(runCost(record({ model: 'unlisted' }), subjects), 99);
+  assert.equal(runCost(record({ promptTokens: null }), subjects), 99);
+
+  const manifest = { suite: 'v1', projectId: 'p', frozenAt: '', tests: [{ testId: 'tooluse-a', workflowId: 'w', name: 'n', category: 'tooluse', fingerprint: 'sha256:a' }] };
+  const runs = [1, 2, 3].map((r) => record({ run: r, runId: `r${r}` })).concat(record({ runId: 'stale', fingerprint: 'sha256:old', checks: [{ passed: false, name: 'x', points: 1 }] }));
+  const board = buildLeaderboard({ suite: 'v1', runs, manifest, subjects, caseMap: {}, config });
+  assert.deepEqual(board.excludedRuns.map((e) => e.split(':')[0]), ['stale']);
+  close(board.rows[0].accuracy, 1);
+  close(board.rows[0].costPerCaseUsd, 0.002);
 });

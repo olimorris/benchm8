@@ -6,19 +6,21 @@ Every test is an n8n workflow in the "Benchm8" project on tdr.app.n8n.cloud. Thi
 
 ## Score
 
-Each model gets three numbers per run: accuracy, cost and speed.
+The headline is the all-in cost per 1,000 business outcomes, in USD, lower is better. It adds what the model's tokens cost to the expected cost of a person fixing what it gets wrong.
 
-- **Accuracy**: points from deterministic checks in the workflow, plus judge points where a test has a rubric. Judges are strong models from Anthropic, OpenAI and Google, and none scores a model from its own vendor.
-- **Cost**: tokens used by the "Subject Model" node times the per-token prices in `config/models.json`.
-- **Speed**: time spent in the "Subject Model" node, so tool time doesn't count against the model.
+Every test is split into business cases: one refund or one invoice in tool use, one deliverable (such as the list of SLA breaches) in data, and the whole problem in Bongard. Per case:
 
-Each category (bongard, data, tooluse) counts the same in all three, however many tests it has (v1 has 10 bongard, 5 data and 5 tooluse tests):
+```
+K = token cost per case + (1 - A) x h
+```
 
-- accuracy = mean of the category accuracies, where a category's accuracy is the mean over its tests of each test's mean run accuracy
-- cost per task = mean of the category mean costs per run
-- speed per task = mean of the category median run times
+- **Token cost per case**: run cost (Subject Model tokens times the prices in `config/models.json`) divided by the cases in the test.
+- **A**: case accuracy. A data case passes only if every check in it passes; `config/cases.json` says which checks form each case. Bongard query labels only score above chance. A test's judge points keep their share of every case.
+- **h**: the cost of a person fixing one failed case: $5 for data and tool use, $1 for a Bongard problem.
 
-They combine as `Benchm8 = accuracy x (0.7 + 0.3 x E)`, where E is the mean of a cost score and a speed score on fixed log scales ($0.0001 to $1 per task, 0.5 s to 120 s). The anchors are fixed, so adding a model never moves anyone else's score. `src/scoring.ts` has the formulas.
+Within each category K, A and cost are means per case; the model's figures are the mean of the three categories, so each counts a third. h, λ (a price per second of model time, 0 by default) and the bootstrap settings live under `scoring` in `config/models.json`: edit them and run `score` again, no rerun needed.
+
+`leaderboard.json` also reports accuracy per category, pass^3 (the share of cases that pass in all three runs), cost per case, median model seconds per run, and 95% intervals on K and A from resampling tests. K depends only on a model's own runs, so adding a model never moves anyone else. `src/scoring.ts` has the formulas.
 
 ## Setup
 
@@ -61,7 +63,7 @@ benchm8 publish --suite v1                    # rewrite the Leaderboard and Runs
 
 ## Models
 
-`config/models.json` lists the subjects (one small current model each from Anthropic, OpenAI and Google, Google's lightest tier, DeepSeek and Qwen) and the three judges. Prices are USD per token from https://openrouter.ai/api/v1/models; edit them and run `score` again to re-price. `supportsTemperature: false` sends `temperature: null` so the workflow leaves it at the model's default.
+`config/models.json` lists the subjects (one small current model each from Anthropic, OpenAI and Google, Google's lightest tier, DeepSeek and Qwen) and the three judges. Prices are USD per token from https://openrouter.ai/api/v1/models; edit them and run `score` again to re-price every stored run. `supportsTemperature: false` sends `temperature: null` so the workflow leaves it at the model's default.
 
 ## Development
 
