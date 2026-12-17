@@ -1,70 +1,25 @@
 # Benchm8
 
-Benchm8 is an n8n benchmark for new LLMs. It answers one question for an n8n customer: as a customer, how will new model X from company Y improve the business processes I run in n8n?
+Benchm8 is an n8n benchmark for new LLMs. It answers one question for an n8n customer: how will new model X from company Y improve the business processes I run in n8n?
 
-The headline score, K, is the all-in cost per 1,000 business outcomes, in USD. Lower is better. It adds what the model's tokens cost to the expected cost of a person fixing what the model gets wrong. The [white paper](docs/whitepaper.md) has the full method.
+The headline is the all-in cost per 1,000 business outcomes, in USD - lower is better. The [white paper](docs/whitepaper.md) has the full method and the results.
 
 ## How it works
 
-Every test is an n8n workflow in the **Benchm8** project on [tdr.app.n8n.cloud](https://tdr.app.n8n.cloud). The project has these folders:
+![How Benchm8 works: the CLI triggers an n8n test workflow, which calls the model; checks and a judge panel score the answer into a raw run record, which is scored and published](docs/images/how-it-works.svg)
 
-| Folder | What's in it |
-| --- | --- |
-| Tests / Data | Data execution and analysis tests |
-| Tests / Tool use | Multi-step tool use tests |
-| Tests / Bongard | Visual rule induction tests (Bongard problems) |
-| Tools | Sub-workflows the tool use tests call as tools |
-| Judging and publishing | The judge workflow and the workflow that writes the results sheet |
+Every test is an n8n workflow on [tdr.app.n8n.cloud](https://tdr.app.n8n.cloud), triggered by a webhook. The workflow calls the model under test, then deterministic checks score the answer, with a panel of judge models for what checks can't score. Each run is saved as a raw record in `results/v1/runs.jsonl`. `score` turns those records into a leaderboard, and `publish` writes it to the results Google Sheet.
 
-A test run goes like this:
+The tests cover three categories - data analysis, multi-step tool use and Bongard visual puzzles. The [white paper](docs/whitepaper.md) describes each test.
 
-1. A webhook triggers the test with `{model, temperature, runId}`.
-2. An OpenRouter node named "Subject Model" calls the model under test. Cost and speed come from this node only, so tool time doesn't count against the model.
-3. Deterministic checks score the answer first. The workflow ends in a "Benchm8 Result" node.
-4. Where a test needs judgment, a judge panel scores it against a rubric. Judges never score a model from their own vendor, and judge points are at most 30% of a test's points.
-5. `publish` sends the scores to a webhook that writes the results Google Sheet.
+## Score
 
-Two n8n Variables point the workflows at Google Drive: `BENCHM8_BONGARD_FOLDER_ID` (the Bongard problem pool) and `BENCHM8_RESULTS_SHEET_ID` (the results sheet).
+Every test is split into business cases, such as one refund or one invoice. For each case, Benchm8 adds two costs:
 
-The Bongard problems are new ones generated with NVIDIA's Bongard-LOGO library ([`tools/bongard-logo`](tools/bongard-logo/README.md)) and stored in Drive. Their answers never go in this repo.
+- What the model's tokens cost to handle the case
+- The cost of a person fixing it if the model got it wrong: $5 for a data or tool use case, $1 for a Bongard puzzle
 
-### Score
-
-Every test is split into business cases: one refund or one invoice in tool use, one deliverable (such as the list of SLA breaches) in data, and the whole problem in Bongard. For each case:
-
-```
-K = token cost per case + (1 - A) x h
-```
-
-- **Token cost per case**: the run's cost (Subject Model tokens times the prices in `config/models.json`) divided by the number of cases in the test.
-- **A**: case accuracy. A data case passes only if every check in it passes. `config/cases.json` says which checks form each case.
-- **h**: the cost of a person fixing one failed case: $5 for data and tool use, $1 for a Bongard problem.
-
-The three categories count equally, whatever the number of tests in each. Every visual Bongard problem has a text twin that describes the same shapes in words. The perception gap is visual minus text accuracy: how much worse the model does when it has to see the shapes rather than read them. `leaderboard.json` also reports accuracy per category, cost per case, median model seconds per run, and 95% intervals on K and A. K depends only on a model's own runs, so adding a model never moves anyone else's score.
-
-h and the bootstrap settings live under `scoring` in `config/models.json`. Edit them and run `score` again - no re-run needed. `src/scoring.ts` has the formulas.
-
-### Suites and raw run records
-
-`freeze` snapshots every test workflow into `suites/<version>/` with a sha256 fingerprint each. `run` refuses to start if a live test differs from its fingerprint, so a suite's results always come from the same tests.
-
-`run` saves every run as a raw record in `results/<version>/runs.jsonl` ([format](docs/run-record.md)). `score` recomputes the leaderboard from those records, so a change to the formula never needs a re-run.
-
-## Repo map
-
-| Path | Contents |
-| --- | --- |
-| `src/cli.ts`, `src/commands/` | The `benchm8` CLI and its four commands |
-| `src/scoring.ts` | Case accuracy, cost per case, K, the perception gap and the 95% intervals |
-| `src/mcp.ts` | The only file that knows the n8n MCP tool names and response shapes |
-| `config/models.json` | Subject models with per-token prices, the judge models and the scoring settings |
-| `config/cases.json` | Which checks form each business case in the data tests |
-| `suites/` | Frozen test workflows and fingerprints, one folder per suite version |
-| `results/` | Raw run records, errors and `leaderboard.json` per suite version |
-| `docs/whitepaper.md` | The method: tests, judging, scoring and its rationale |
-| `docs/run-record.md` | The suite manifest and run record formats |
-| `tools/bongard-logo/` | The Bongard problem generator and the pool manifest (no answers) |
-| `test/` | Unit tests for scoring, fingerprints and run records |
+The three categories count equally. A model's score depends only on its own runs, so adding a model never moves anyone else's. Because `score` works from the raw records, a change to the formula never needs a re-run. The [white paper](docs/whitepaper.md) has the maths, the 95% intervals, and the perception gap between visual and text Bongard puzzles.
 
 ## CLI
 
@@ -128,6 +83,22 @@ Inside the benchmark, models run through OpenRouter:
 
 - Subjects: `anthropic/claude-haiku-5.5`, `openai/gpt-6-luna`, `google/gemini-3.8-flash`, `google/gemini-3.5-flash-lite`, `deepseek/deepseek-v4.1-flash`, `qwen/qwen4-35b-a3b`
 - Judges: `anthropic/claude-opus-5.5`, `openai/gpt-6.2-sol`, `google/gemini-4-carbon`
+
+## Repo map
+
+| Path | Contents |
+| --- | --- |
+| `src/cli.ts`, `src/commands/` | The `benchm8` CLI and its four commands |
+| `src/scoring.ts` | The scoring formulas |
+| `src/mcp.ts` | The only file that knows the n8n MCP tool names and response shapes |
+| `config/models.json` | Subject models with per-token prices, the judge models and the scoring settings |
+| `config/cases.json` | Which checks form each business case in the data tests |
+| `suites/` | Frozen test workflows and fingerprints, one folder per suite version, written by `freeze` |
+| `results/` | Raw run records, errors and `leaderboard.json` per suite version, written by `run` and `score` |
+| `docs/whitepaper.md` | The method and results. `docs/build-whitepaper.sh` builds the PDF |
+| `docs/run-record.md` | The suite manifest and run record formats |
+| `tools/bongard-logo/` | The Bongard puzzle generator and the pool manifest (no answers) |
+| `test/` | Unit tests for scoring, fingerprints and run records |
 
 ## Development
 

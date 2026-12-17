@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" role="img" aria-label="How Benchm8 works: the CLI triggers an n8n test workflow, which calls the model under test. Checks and a judge panel score the answer into a raw run record, which is scored and published to a Google Sheet and the white paper.">
+  <style>
+    .t { font: 600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f1a2e; text-anchor: middle; }
+    .s { font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #4a4458; text-anchor: middle; }
+    .c { font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #4a4458; text-anchor: middle; }
+    .a { stroke: #6b4fbb; stroke-width: 2; fill: none; }
+  </style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b4fbb"/>
+    </marker>
+  </defs>
+  <rect width="900" height="330" rx="14" fill="#ffffff"/>
+  <rect x="30" y="40" width="180" height="72" rx="10" fill="#f4f1fb" stroke="#6b4fbb" stroke-width="1.5"/>
+  <text x="120" y="72" class="t">CLI or orchestrator</text>
+  <text x="120" y="92" class="c">benchm8 run</text>
+  <rect x="250" y="40" width="180" height="72" rx="10" fill="#f4f1fb" stroke="#6b4fbb" stroke-width="1.5"/>
+  <text x="340" y="72" class="t">n8n test workflow</text>
+  <text x="340" y="92" class="s">webhook trigger</text>
+  <rect x="470" y="40" width="180" height="72" rx="10" fill="#f4f1fb" stroke="#6b4fbb" stroke-width="1.5"/>
+  <text x="560" y="72" class="t">Model under test</text>
+  <text x="560" y="92" class="s">OpenRouter or vendor API</text>
+  <rect x="690" y="40" width="180" height="72" rx="10" fill="#f4f1fb" stroke="#6b4fbb" stroke-width="1.5"/>
+  <text x="780" y="72" class="t">Checks + judge panel</text>
+  <text x="780" y="92" class="s">score the answer</text>
+  <rect x="690" y="180" width="180" height="72" rx="10" fill="#fff6e5" stroke="#c98a12" stroke-width="1.5"/>
+  <text x="780" y="212" class="t">Raw run record</text>
+  <text x="780" y="232" class="c">results/v1/runs.jsonl</text>
+  <rect x="470" y="180" width="180" height="72" rx="10" fill="#f4f1fb" stroke="#6b4fbb" stroke-width="1.5"/>
+  <text x="560" y="212" class="t">Score</text>
+  <text x="560" y="232" class="c">benchm8 score</text>
+  <rect x="250" y="160" width="180" height="62" rx="10" fill="#eef6ee" stroke="#3d8b40" stroke-width="1.5"/>
+  <text x="340" y="187" class="t">Google Sheet</text>
+  <text x="340" y="207" class="c">benchm8 publish</text>
+  <rect x="250" y="240" width="180" height="62" rx="10" fill="#eef6ee" stroke="#3d8b40" stroke-width="1.5"/>
+  <text x="340" y="267" class="t">White paper</text>
+  <text x="340" y="287" class="c">docs/whitepaper.md</text>
+  <line x1="210" y1="76" x2="247" y2="76" class="a" marker-end="url(#h)"/>
+  <line x1="430" y1="76" x2="467" y2="76" class="a" marker-end="url(#h)"/>
+  <line x1="650" y1="76" x2="687" y2="76" class="a" marker-end="url(#h)"/>
+  <line x1="780" y1="112" x2="780" y2="177" class="a" marker-end="url(#h)"/>
+  <line x1="690" y1="216" x2="653" y2="216" class="a" marker-end="url(#h)"/>
+  <line x1="470" y1="206" x2="433" y2="194" class="a" marker-end="url(#h)"/>
+  <line x1="470" y1="226" x2="433" y2="268" class="a" marker-end="url(#h)"/>
+</svg>
