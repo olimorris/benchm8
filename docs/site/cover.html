@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en" data-n8n-mode="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Benchm8 - a benchmarking tool in n8n for new LLMs</title>
+  <meta name="description" content="Benchm8 tests new large language models inside real n8n workflows and scores accuracy and cost on one 0-1000 scale.">
+  <link rel="stylesheet" href="n8n-brand.css">
+  <style>
+    /* Page layout. Every value is a design.md token: spacing multiples of 8, radius tokens, type scale. */
+    * { box-sizing: border-box; }
+    /* Type/Secondary (black at 50%) is about 3.3:1 on Background/Primary, under 4.5:1 for small text.
+       Gray 70 (#676767, a design.md primitive) passes at 5.5:1, so small secondary text uses it. */
+    [data-n8n-mode="light"] { --type-secondary: #676767; }
+    html, body { margin: 0; }
+    body { min-height: 100vh; }
+    a { color: inherit; }
+    .page { max-width: 1200px; margin: 0 auto; padding: var(--space-48) var(--space-64) var(--space-64); }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-24); flex-wrap: wrap; }
+    .top a { display: inline-flex; }
+
+    .hero { display: grid; grid-template-columns: 5fr 6fr; gap: var(--space-64); align-items: center; margin-top: var(--space-80); }
+    .title { margin: 0; }
+    .subtitle { margin-top: var(--space-24); }
+    .question { margin-top: var(--space-40); padding: var(--space-32) var(--space-40); }
+    .question .mono-md { color: var(--type-secondary); }
+    .question p { margin: var(--space-12) 0 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: var(--space-16); margin-top: var(--space-40); }
+    .button { display: inline-flex; align-items: center; padding: var(--space-16) var(--space-24); border-radius: var(--radius-full);
+              text-decoration: none; font-weight: 500; background: var(--bg-tertiary); color: var(--type-primary); }
+    .button.accent { background: var(--bg-accent); }
+    .button:hover { background: var(--bg-secondary); }
+    .button.accent:hover { background: #FFD0D9; } /* Interactive Accent/Hover, Pink 20 */
+    .button:focus-visible { outline: 2px solid var(--stroke-accent); outline-offset: 4px; }
+
+    .hero > div, .results > div { min-width: 0; }
+    figure { margin: 0; }
+    .puzzle { padding: var(--space-40); border-radius: var(--radius-xl); }
+    .puzzle img { display: block; width: 100%; height: auto; border-radius: var(--radius-lg); background: #FFFFFF; }
+    figcaption { margin-top: var(--space-16); color: var(--type-secondary); }
+    .puzzle-copy { margin-top: var(--space-24); }
+    .n8n .puzzle-copy h2 { margin-bottom: var(--space-12); }
+    .puzzle-copy p { margin: 0; }
+
+    section { margin-top: var(--space-96); }
+    .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-24); flex-wrap: wrap; }
+    .section-head p { margin: 0; max-width: 560px; }
+    .results { display: grid; grid-template-columns: 7fr 4fr; gap: var(--space-64); margin-top: var(--space-40); align-items: start; }
+
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th { text-align: left; font-weight: 500; background: var(--bg-tertiary); padding: var(--space-12) var(--space-16); }
+    th:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+    th:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+    td { padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--stroke-secondary); vertical-align: middle; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    td.rank { color: var(--type-secondary); width: 40px; }
+    td.model { font-weight: 500; }
+    tr.lead td { background: var(--bg-secondary); }
+    .ci { color: var(--type-secondary); }
+    .bar { position: relative; height: 16px; min-width: 160px; }
+    .bar .track { position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: var(--bg-tertiary); }
+    .bar .range { position: absolute; top: 4px; height: 8px; border-radius: var(--radius-full); background: var(--bg-accent); }
+    .bar .dot { position: absolute; top: 4px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--type-primary); }
+    .scale { display: flex; justify-content: space-between; color: var(--type-secondary); margin-top: var(--space-8); }
+    .notes { margin-top: var(--space-16); color: var(--type-secondary); }
+    .notes p { margin: 0 0 var(--space-8); }
+
+    .pillars { display: grid; gap: var(--space-16); }
+    .pillar { padding: var(--space-24) var(--space-32); }
+    .n8n .pillar h3 { margin-bottom: var(--space-8); }
+    .pillar p { margin: 0; }
+    .pillar .label { display: block; margin-bottom: var(--space-12); color: var(--type-secondary); }
+
+    footer { margin-top: var(--space-96); padding-top: var(--space-24); border-top: 1px solid var(--stroke-secondary);
+             display: flex; justify-content: space-between; align-items: center; gap: var(--space-24); flex-wrap: wrap; color: var(--type-secondary); }
+    footer p { margin: 0; }
+
+    @media (max-width: 960px) {
+      .page { padding: var(--space-32) var(--space-24) var(--space-48); }
+      .hero, .results { grid-template-columns: 1fr; gap: var(--space-48); }
+      .hero { margin-top: var(--space-48); }
+      .title { font-size: 80px; line-height: 80px; } /* heading-x-x-x-lg on small screens */
+      section { margin-top: var(--space-64); }
+      .puzzle { padding: var(--space-16); }
+      .question { padding: var(--space-24); }
+    }
+    @media (max-width: 560px) {
+      .bar-col { display: none; }
+      td, th { padding: var(--space-12) var(--space-8); }
+      .subtitle { font-size: 24px; line-height: 24px; } /* heading-x-sm */
+      .hide-sm { display: none; }
+      .capsule-row .capsule:nth-last-child(2)::after { content: ""; position: absolute; top: 50%; left: 100%; width: 8px; height: 8px;
+        border-radius: 50%; background: var(--capsule-dot); transform: translate(-50%, -50%); z-index: 1; }
+    }
+  </style>
+</head>
+<body class="n8n">
+  <div class="page">
+    <header class="top">
+      <img data-n8n-logo="n8n-logo-black-accent" height="40">
+      <div class="capsule-row" aria-label="White paper, December 2026, suite v1">
+        <span class="capsule accent">White paper</span><span class="capsule">December 2026</span><span class="capsule hide-sm">Suite v1</span>
+      </div>
+    </header>
+
+    <main>
+      <div class="hero">
+        <div>
+          <h1 class="title display-sm">Benchm8</h1>
+          <p class="subtitle heading-sm">A benchmarking tool in n8n for new large language models (LLMs)</p>
+          <div class="question deboss-m">
+            <span class="mono-md">The question it answers</span>
+            <p class="heading-md">How will a new model improve the business processes I run in n8n?</p>
+          </div>
+          <div class="actions">
+            <a class="button accent body-lg" href="Benchm8-whitepaper.pdf">Read the white paper (PDF)</a>
+            <a class="button body-lg" href="https://github.com/olimorris/benchm8">View on GitHub</a>
+          </div>
+        </div>
+
+        <div>
+          <figure>
+            <div class="puzzle dot-grid">
+              <img src="figures/bongard-example.png" width="1100" height="784"
+                   alt="A Bongard puzzle: two groups of six panels with simple line drawings of circles and curves. The left group follows an unwritten rule that the right group breaks.">
+            </div>
+            <figcaption class="body-md">A puzzle from the Benchm8 pool, not in the v1 test set. Every panel on the left follows a rule that every panel on the right breaks.</figcaption>
+          </figure>
+          <div class="puzzle-copy">
+            <h2 class="heading-x-sm">Generated Bongard puzzles</h2>
+            <p class="body-lg">Benchm8 generates its visual puzzles from drawing programs, so no model has seen them before. Each puzzle has a text twin, the same scene written as a drawing program, and the gap between a model's two scores, its perception gap, separates seeing from reasoning.</p>
+          </div>
+        </div>
+      </div>
+
+      <section aria-labelledby="results">
+        <div class="section-head">
+          <h2 id="results" class="heading-lg">{{HEADLINE}}</h2>
+          <p class="body-lg secondary">Benchm8 score from 0 to 1000, higher is better. It combines failed business cases with token cost per case.</p>
+        </div>
+        <div class="results">
+          <div>
+            <table>
+              <thead>
+                <tr><th class="num">#</th><th>Model</th><th class="num">Score</th><th class="bar-col">95% interval</th><th class="num">Accuracy</th></tr>
+              </thead>
+              <tbody>
+{{ROWS}}
+              </tbody>
+            </table>
+            <div class="notes body-md">
+{{NOTES}}
+            </div>
+          </div>
+
+          <div class="pillars">
+            <div class="pillar deboss-m">
+              <span class="label mono-md">Accuracy</span>
+              <h3 class="heading-xxs">Each business case passes or fails</h3>
+              <p class="body-lg">A case is one refund, one invoice or one puzzle. Deterministic checks carry at least 70% of each case's credit, and a judge panel from other vendors scores the rest.</p>
+            </div>
+            <div class="pillar deboss-m">
+              <span class="label mono-md">Cost</span>
+              <h3 class="heading-xxs">Token cost counts against the score</h3>
+              <p class="body-lg">Token cost per case, in USD, sits next to failed cases in the score. Both ends of the scale are fixed, so a new model never moves anyone else's score.</p>
+            </div>
+            <div class="pillar deboss-m">
+              <span class="label mono-md">Speed</span>
+              <h3 class="heading-xxs">Recorded, not scored yet</h3>
+              <p class="body-lg">Every run records seconds per case. Speed isn't part of the Benchm8 score in v1.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="body-md">
+      <p>Oli Morris, n8n DevRel. December 2026. Suite v1, three runs per test.</p>
+      <p><a href="Benchm8-whitepaper.pdf">White paper (PDF)</a> &nbsp; <a href="https://github.com/olimorris/benchm8">GitHub</a></p>
+    </footer>
+  </div>
+</body>
+</html>
