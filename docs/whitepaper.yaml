@@ -1,7 +1,5 @@
 title: "Benchm8: A Benchmark for Evaluating Language Models in n8n AI Agents and Workflows"
-author: |
-  Oli Morris\
-  n8n
+author: "Oli Morris, n8n"
 date: "Version 1 draft, December 2026"
 geometry: margin=2.5cm
 fontsize: 11pt
@@ -13,6 +11,14 @@ linkcolor: black
 citecolor: black
 urlcolor: blue
 header-includes: |
+  \usepackage{titling}
+  \setlength{\droptitle}{-5em}
+  \pretitle{\begin{center}\Large\bfseries}
+  \posttitle{\par\end{center}\vspace{-0.8em}}
+  \preauthor{\begin{center}\normalsize}
+  \postauthor{\par\end{center}\vspace{-0.9em}}
+  \predate{\begin{center}\small}
+  \postdate{\par\end{center}\vspace{-1em}}
   \usepackage{booktabs}
   \usepackage{needspace}
   \usepackage{caption}
