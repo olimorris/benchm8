@@ -1,0 +1,1006 @@
+{
+  "suite": "v1",
+  "generatedAt": "2026-12-18T00:14:24.697Z",
+  "method": "benchm8-score-v3",
+  "constants": {
+    "_note": "Scoring v3 (src/scoring.ts): Benchm8 score = 1000 x (1 - K / K_fail). failureWeights are w per category: made-up, unitless numbers for how much one failed business case matters, not measured costs; one unit weighs the same as $1 of token cost. K_fail is the mean of the weights. lambdaUsdPerSec prices model time on the same scale (0 keeps speed out of K). Edit and run `benchm8 score` again; no rerun needed.",
+    "failureWeights": {
+      "bongard": 1,
+      "data": 5,
+      "tooluse": 5
+    },
+    "lambdaUsdPerSec": 0,
+    "runsPerTest": 3,
+    "bootstrap": {
+      "resamples": 10000,
+      "seed": 20261217,
+      "ci": 0.95
+    }
+  },
+  "strictDataCases": true,
+  "excludedRuns": [
+    "v1:google/gemini-4-carbon:bongard-text-gen-003:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-refund-desk:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-003:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-009:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-023:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-008:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-016:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-030:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-025:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-086:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-039:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-009:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-023:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-007:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-007:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-016:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-008:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-campaign-stats:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-086:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-025:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-payout-reconciliation:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-039:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-crm-leads:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-sla-business-hours:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-030:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-inventory-ledger-replay:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-invoice-reminders:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-meeting-scheduling:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-renewals-sweep:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-install-reschedule:r1: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-009:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-003:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-023:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-016:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-086:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-030:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-025:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-039:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-007:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-003:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-009:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-007:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-008:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-023:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-086:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-025:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-payout-reconciliation:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-campaign-stats:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-016:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-030:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-039:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-008:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-inventory-ledger-replay:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-crm-leads:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-sla-business-hours:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-invoice-reminders:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-meeting-scheduling:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-install-reschedule:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-renewals-sweep:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-refund-desk:r2: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-003:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-009:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-016:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-007:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-008:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-023:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-086:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-030:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-025:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-gen-039:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-003:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-009:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-007:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-023:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-016:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-008:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-086:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-payout-reconciliation:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-025:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-039:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-inventory-ledger-replay:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-campaign-stats:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-crm-leads:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:bongard-text-gen-030:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:data-sla-business-hours:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-invoice-reminders:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-meeting-scheduling:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-install-reschedule:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-refund-desk:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)",
+    "v1:google/gemini-4-carbon:tooluse-renewals-sweep:r3: superseded (gemini-4-carbon moved to OpenRouter to count thinking tokens)"
+  ],
+  "rows": [
+    {
+      "rank": 1,
+      "model": "anthropic/claude-opus-5.5",
+      "score": 930.2923404737738,
+      "scoreCI": [
+        908.4300127563307,
+        945.5407178171481
+      ],
+      "accuracy": 0.9032839732242482,
+      "accuracyCI": [
+        0.8744648701747665,
+        0.9282001447922165
+      ],
+      "costPerCaseUsd": 0.028243573946360154,
+      "secsPerCase": 5.424194444444445,
+      "medianRunSecs": 20.33216666666667,
+      "pass3": 0.9194444444444444,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.8078282828282828,
+          "costPerCaseUsd": 0.0226914,
+          "secsPerCase": 5.6594999999999995,
+          "medianRunSecs": 5.6594999999999995,
+          "score": 785.1368828282829,
+          "pass3": 0.8,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.8181818181818182,
+              "costPerCaseUsd": 0.018064,
+              "score": 800.1178181818183,
+              "pass3": 0.9,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.7974747474747474,
+              "costPerCaseUsd": 0.0273188,
+              "score": 770.1559474747474,
+              "pass3": 0.7,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.9172632015769272,
+          "costPerCaseUsd": 0.02197366666666667,
+          "secsPerCase": 6.188000000000001,
+          "medianRunSecs": 25.829,
+          "score": 912.868468243594,
+          "pass3": 0.9583333333333334,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0.9847604352675348,
+          "costPerCaseUsd": 0.0400656551724138,
+          "secsPerCase": 4.425083333333333,
+          "medianRunSecs": 29.508000000000003,
+          "score": 976.747304233052,
+          "pass3": 1,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": 0.020707070707070785,
+      "perceptionGapCI": [
+        -0.09949494949494953,
+        0.14496212121212113
+      ],
+      "runsMissing": [],
+      "costIncomplete": false
+    },
+    {
+      "rank": 2,
+      "model": "openai/gpt-6.2-sol",
+      "score": 923.696465365815,
+      "scoreCI": [
+        896.9515626377682,
+        952.3915749585509
+      ],
+      "accuracy": 0.9077535022261188,
+      "accuracyCI": [
+        0.876971374870895,
+        0.9375333045736064
+      ],
+      "costPerCaseUsd": 0.007436027011494252,
+      "secsPerCase": 3.106361111111111,
+      "medianRunSecs": 12.699833333333332,
+      "pass3": 0.9416666666666668,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.8583333333333334,
+          "costPerCaseUsd": 0.0071219,
+          "secsPerCase": 3.2465,
+          "medianRunSecs": 3.2465,
+          "score": 851.2114333333334,
+          "pass3": 0.95,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.8308080808080809,
+              "costPerCaseUsd": 0.005235666666666666,
+              "score": 825.5724141414142,
+              "pass3": 0.9,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.8858585858585859,
+              "costPerCaseUsd": 0.009008133333333333,
+              "score": 876.8504525252525,
+              "pass3": 1,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.8825863678804855,
+          "costPerCaseUsd": 0.005090916666666666,
+          "secsPerCase": 3.1119999999999997,
+          "medianRunSecs": 14.572,
+          "score": 881.5681845471521,
+          "pass3": 0.875,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0.9823408054645376,
+          "costPerCaseUsd": 0.010095264367816091,
+          "secsPerCase": 2.9605833333333336,
+          "medianRunSecs": 20.281,
+          "score": 980.3217525909745,
+          "pass3": 1,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": -0.055050505050505016,
+      "perceptionGapCI": [
+        -0.14393939393939403,
+        0.014141414141414232
+      ],
+      "runsMissing": [],
+      "costIncomplete": false
+    },
+    {
+      "rank": 3,
+      "model": "openai/gpt-6.3-astra",
+      "score": 913.8373476353281,
+      "scoreCI": [
+        881.1473649780486,
+        947.4638604353579
+      ],
+      "accuracy": 0.9150885742080878,
+      "accuracyCI": [
+        0.8878192689519692,
+        0.943479370757386
+      ],
+      "costPerCaseUsd": 0.0317766367816092,
+      "secsPerCase": 2.9541626984126985,
+      "medianRunSecs": 11.6475,
+      "pass3": 0.9583333333333334,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.8946969696969698,
+          "costPerCaseUsd": 0.02015893333333333,
+          "secsPerCase": 2.7184999999999997,
+          "medianRunSecs": 2.7184999999999997,
+          "score": 874.5380363636364,
+          "pass3": 1,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.895959595959596,
+              "costPerCaseUsd": 0.019731999999999996,
+              "score": 876.227595959596,
+              "pass3": 1,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.8934343434343435,
+              "costPerCaseUsd": 0.020585866666666668,
+              "score": 872.8484767676767,
+              "pass3": 1,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.8644710777829651,
+          "costPerCaseUsd": 0.015197,
+          "secsPerCase": 2.3935714285714282,
+          "medianRunSecs": 10.656,
+          "score": 861.431677782965,
+          "pass3": 0.875,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0.9860976751443283,
+          "costPerCaseUsd": 0.059973977011494255,
+          "secsPerCase": 3.7504166666666676,
+          "medianRunSecs": 21.568,
+          "score": 974.1028797420295,
+          "pass3": 1,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": 0.002525252525252486,
+      "perceptionGapCI": [
+        -0.030808080808080954,
+        0.04191919191919169
+      ],
+      "runsMissing": [],
+      "costIncomplete": false
+    },
+    {
+      "rank": 4,
+      "model": "deepseek/deepseek-v4.1-flash",
+      "score": 910.3163907953757,
+      "scoreCI": [
+        873.0078503289715,
+        933.6503428932964
+      ],
+      "accuracy": 0.8282530669287862,
+      "accuracyCI": [
+        0.7761338852928351,
+        0.8768319505167509
+      ],
+      "costPerCaseUsd": 0.005683237305555556,
+      "secsPerCase": 19.49181349206349,
+      "medianRunSecs": 39.49916666666667,
+      "pass3": 0.8051724137931034,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.5983164983164984,
+          "costPerCaseUsd": 0.014190564833333334,
+          "secsPerCase": 42.091499999999996,
+          "medianRunSecs": 42.091499999999996,
+          "score": 584.125933483165,
+          "pass3": 0.45,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.5181818181818182,
+              "costPerCaseUsd": 0.016452942,
+              "score": 501.7288761818182,
+              "pass3": 0.4,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.6784511784511784,
+              "costPerCaseUsd": 0.011928187666666666,
+              "score": 666.5229907845119,
+              "pass3": 0.5,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.9197249887609364,
+          "costPerCaseUsd": 0.0020277370833333337,
+          "secsPerCase": 12.249190476190476,
+          "medianRunSecs": 51.258,
+          "score": 919.3194413442698,
+          "pass3": 1,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0.9667177137089239,
+          "costPerCaseUsd": 0.0008314099999999999,
+          "secsPerCase": 4.1347499999999995,
+          "medianRunSecs": 25.148,
+          "score": 966.5514317089239,
+          "pass3": 0.9655172413793104,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": -0.16026936026936023,
+      "perceptionGapCI": [
+        -0.4316582491582491,
+        0.11111111111111105
+      ],
+      "runsMissing": [],
+      "costIncomplete": false
+    },
+    {
+      "rank": 5,
+      "model": "qwen/qwen4-35b-a3b",
+      "score": 866.5766643875354,
+      "scoreCI": [
+        814.0487386215864,
+        903.3534768229665
+      ],
+      "accuracy": 0.81255535914852,
+      "accuracyCI": [
+        0.7604442267689107,
+        0.8566152155675903
+      ],
+      "costPerCaseUsd": 0.0011539421465517241,
+      "secsPerCase": 14.540763888888888,
+      "medianRunSecs": 27.369999999999994,
+      "pass3": 0.6651340996168582,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.6631313131313132,
+          "costPerCaseUsd": 0.0027087595,
+          "secsPerCase": 29.814999999999998,
+          "medianRunSecs": 29.814999999999998,
+          "score": 660.4225536313132,
+          "pass3": 0.30000000000000004,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.5892255892255892,
+              "costPerCaseUsd": 0.00060102,
+              "score": 588.6245692255892,
+              "pass3": 0.2,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.7370370370370372,
+              "costPerCaseUsd": 0.004816499,
+              "score": 732.2205380370373,
+              "pass3": 0.4,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.862828040166684,
+          "costPerCaseUsd": 0.0005017295833333334,
+          "secsPerCase": 10.449666666666667,
+          "medianRunSecs": 36.421,
+          "score": 862.7276942500173,
+          "pass3": 0.8333333333333334,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0.9117067241475625,
+          "costPerCaseUsd": 0.0002513373563218391,
+          "secsPerCase": 3.357625,
+          "medianRunSecs": 15.874,
+          "score": 911.6564566762981,
+          "pass3": 0.8620689655172413,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": -0.14781144781144795,
+      "perceptionGapCI": [
+        -0.3164983164983163,
+        -0.02323232323232338
+      ],
+      "runsMissing": [],
+      "costIncomplete": false
+    },
+    {
+      "rank": 6,
+      "model": "google/gemini-3.8-flash",
+      "score": 857.5234664989184,
+      "scoreCI": [
+        812.5470153386871,
+        895.098059371495
+      ],
+      "accuracy": 0.863096908020808,
+      "accuracyCI": [
+        0.8263438628321281,
+        0.8967687882223784
+      ],
+      "costPerCaseUsd": 0.021063479439655173,
+      "secsPerCase": 28.70367857142857,
+      "medianRunSecs": 70.69533333333334,
+      "pass3": 0.8977011494252873,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.8626262626262626,
+          "costPerCaseUsd": 0.03314658875,
+          "secsPerCase": 51.564,
+          "medianRunSecs": 51.564,
+          "score": 829.4796738762626,
+          "pass3": 0.9,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.8499999999999999,
+              "costPerCaseUsd": 0.029217595,
+              "score": 820.7824049999999,
+              "pass3": 0.9,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.8752525252525253,
+              "costPerCaseUsd": 0.037075582499999996,
+              "score": 838.1769427525253,
+              "pass3": 0.9,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.9153799830117233,
+          "costPerCaseUsd": 0.018778237500000003,
+          "secsPerCase": 25.397285714285715,
+          "medianRunSecs": 102.307,
+          "score": 911.6243355117233,
+          "pass3": 1,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0.8112844784244378,
+          "costPerCaseUsd": 0.011265612068965517,
+          "secsPerCase": 9.149750000000001,
+          "medianRunSecs": 58.214999999999996,
+          "score": 809.0313560106448,
+          "pass3": 0.7931034482758621,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": -0.025252525252525415,
+      "perceptionGapCI": [
+        -0.08838383838383823,
+        0.04191919191919191
+      ],
+      "runsMissing": [],
+      "costIncomplete": false
+    },
+    {
+      "rank": 7,
+      "model": "google/gemini-4-carbon",
+      "score": 832.8485795454252,
+      "scoreCI": [
+        729.3302068686259,
+        905.5461379921136
+      ],
+      "accuracy": 0.8684000554864525,
+      "accuracyCI": [
+        0.7899925282613045,
+        0.9250362093692309
+      ],
+      "costPerCaseUsd": 0.08317164738186462,
+      "secsPerCase": 28.913890476190478,
+      "medianRunSecs": 88.01883333333335,
+      "pass3": 0.835823754789272,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.9037878787878788,
+          "costPerCaseUsd": 0.14691373333333332,
+          "secsPerCase": 49.105500000000006,
+          "medianRunSecs": 49.105500000000006,
+          "score": 756.8741454545454,
+          "pass3": 0.95,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.8838383838383839,
+              "costPerCaseUsd": 0.09879866666666667,
+              "score": 785.0397171717171,
+              "pass3": 0.9,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.9237373737373737,
+              "costPerCaseUsd": 0.19502879999999997,
+              "score": 728.7085737373737,
+              "pass3": 1,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.8130094051509492,
+          "costPerCaseUsd": 0.04221794444444445,
+          "secsPerCase": 26.6726,
+          "medianRunSecs": 122.928,
+          "score": 804.5658162620604,
+          "pass3": 0.8333333333333334,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0.8884028825205295,
+          "costPerCaseUsd": 0.06038326436781608,
+          "secsPerCase": 10.963571428571429,
+          "medianRunSecs": 92.023,
+          "score": 876.3262296469662,
+          "pass3": 0.7241379310344828,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": -0.03989898989898988,
+      "perceptionGapCI": [
+        -0.11565656565656568,
+        0.01666666666666672
+      ],
+      "runsMissing": [],
+      "costIncomplete": false
+    },
+    {
+      "rank": 8,
+      "model": "anthropic/claude-haiku-5.5",
+      "score": 812.5081168724977,
+      "scoreCI": [
+        731.899027800806,
+        878.2100623773491
+      ],
+      "accuracy": 0.74301683496628,
+      "accuracyCI": [
+        0.6682966977323064,
+        0.810093716219091
+      ],
+      "costPerCaseUsd": 0.0012076116187739463,
+      "secsPerCase": 5.85635,
+      "medianRunSecs": 20.2265,
+      "pass3": 0.5932950191570882,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.551010101010101,
+          "costPerCaseUsd": 0.0010044516666666667,
+          "secsPerCase": 6.8995,
+          "medianRunSecs": 6.8995,
+          "score": 550.0056493434344,
+          "pass3": 0.3,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.5388888888888889,
+              "costPerCaseUsd": 0.0006833499999999999,
+              "score": 538.2055388888889,
+              "pass3": 0.3,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.5631313131313131,
+              "costPerCaseUsd": 0.0013255533333333333,
+              "score": 561.8057597979797,
+              "pass3": 0.3,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.7318518842722274,
+          "costPerCaseUsd": 0.0011448625000000001,
+          "secsPerCase": 6.3248,
+          "medianRunSecs": 29.672,
+          "score": 731.6229117722273,
+          "pass3": 0.5833333333333334,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0.9461885196165116,
+          "costPerCaseUsd": 0.0014735206896551722,
+          "secsPerCase": 4.34475,
+          "medianRunSecs": 24.108,
+          "score": 945.8938154785806,
+          "pass3": 0.896551724137931,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": -0.024242424242424288,
+      "perceptionGapCI": [
+        -0.264141414141414,
+        0.23383838383838385
+      ],
+      "runsMissing": [],
+      "costIncomplete": false
+    },
+    {
+      "rank": 9,
+      "model": "google/gemini-4-neon",
+      "score": 789.0638294175105,
+      "scoreCI": [
+        610.4130407061044,
+        925.3948661381307
+      ],
+      "accuracy": 0.8383713738361093,
+      "accuracyCI": [
+        0.7063705746007829,
+        0.941600504150052
+      ],
+      "costPerCaseUsd": 0.11310094246112239,
+      "secsPerCase": 45.52747222222222,
+      "medianRunSecs": 88.82533333333333,
+      "pass3": 0.8861111111111111,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.8891414141414141,
+          "costPerCaseUsd": 0.2246383,
+          "secsPerCase": 93.241,
+          "medianRunSecs": 93.241,
+          "score": 664.5031141414141,
+          "pass3": 0.95,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.8717171717171718,
+              "costPerCaseUsd": 0.179085,
+              "score": 692.6321717171718,
+              "pass3": 0.9,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.9065656565656565,
+              "costPerCaseUsd": 0.27019160000000003,
+              "score": 636.3740565656564,
+              "pass3": 1,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.6470114087301587,
+          "costPerCaseUsd": 0.07068494117647059,
+          "secsPerCase": 31.881166666666665,
+          "medianRunSecs": 123.098,
+          "score": 632.8744204948647,
+          "pass3": 0.7083333333333334,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0.9789612986367552,
+          "costPerCaseUsd": 0.043979586206896557,
+          "secsPerCase": 11.46025,
+          "medianRunSecs": 50.137,
+          "score": 970.1653813953759,
+          "pass3": 1,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": -0.034848484848484684,
+      "perceptionGapCI": [
+        -0.11414141414141421,
+        0.026767676767676885
+      ],
+      "runsMissing": [],
+      "costIncomplete": true
+    },
+    {
+      "rank": 10,
+      "model": "openai/gpt-6-luna",
+      "score": 738.206469987752,
+      "scoreCI": [
+        663.3236859183313,
+        819.9374710645155
+      ],
+      "accuracy": 0.7173298886294717,
+      "accuracyCI": [
+        0.6568829888399704,
+        0.7822356771479393
+      ],
+      "costPerCaseUsd": 0.0007678074010217113,
+      "secsPerCase": 8.084333333333333,
+      "medianRunSecs": 23.80666666666667,
+      "pass3": 0.5925287356321839,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.6593434343434343,
+          "costPerCaseUsd": 0.0011171783333333333,
+          "secsPerCase": 14.79,
+          "medianRunSecs": 14.79,
+          "score": 658.2262560101011,
+          "pass3": 0.45,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.6787878787878788,
+              "costPerCaseUsd": 0.0009769,
+              "score": 677.8109787878788,
+              "pass3": 0.4,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.63989898989899,
+              "costPerCaseUsd": 0.0012574566666666666,
+              "score": 638.6415332323234,
+              "pass3": 0.5,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.579206219524847,
+          "costPerCaseUsd": 0.0005337611111111111,
+          "secsPerCase": 6.331,
+          "medianRunSecs": 32.829,
+          "score": 579.0994673026247,
+          "pass3": 0.5,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0.9134400120201338,
+          "costPerCaseUsd": 0.0006524827586206896,
+          "secsPerCase": 3.1319999999999997,
+          "medianRunSecs": 23.801,
+          "score": 913.3095154684097,
+          "pass3": 0.8275862068965517,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": 0.03888888888888886,
+      "perceptionGapCI": [
+        -0.23082070707070707,
+        0.3318181818181819
+      ],
+      "runsMissing": [],
+      "costIncomplete": false
+    },
+    {
+      "rank": 11,
+      "model": "google/gemini-3.5-flash-lite",
+      "score": 163.20468882106343,
+      "scoreCI": [
+        126.88895375230406,
+        212.46327717418416
+      ],
+      "accuracy": 0.2606986232343667,
+      "accuracyCI": [
+        0.20894050233145073,
+        0.3140883074124495
+      ],
+      "costPerCaseUsd": 0.0006988194508301404,
+      "secsPerCase": 0.5852055555555556,
+      "medianRunSecs": 1.7198333333333335,
+      "pass3": 0.15555555555555556,
+      "runs": 90,
+      "tests": 30,
+      "cases": 73,
+      "categories": {
+        "bongard": {
+          "accuracy": 0.5282828282828284,
+          "costPerCaseUsd": 0.00135703,
+          "secsPerCase": 1.2145000000000001,
+          "medianRunSecs": 1.2145000000000001,
+          "score": 526.9257982828284,
+          "pass3": 0.30000000000000004,
+          "tests": 20,
+          "cases": 20,
+          "failureWeight": 1,
+          "groups": {
+            "visual": {
+              "accuracy": 0.547979797979798,
+              "costPerCaseUsd": 0.0018769333333333333,
+              "score": 546.1028646464647,
+              "pass3": 0.2,
+              "tests": 10,
+              "cases": 10
+            },
+            "text": {
+              "accuracy": 0.5085858585858587,
+              "costPerCaseUsd": 0.0008371266666666666,
+              "score": 507.748731919192,
+              "pass3": 0.4,
+              "tests": 10,
+              "cases": 10
+            }
+          }
+        },
+        "data": {
+          "accuracy": 0.25381304142027183,
+          "costPerCaseUsd": 0.0005896111111111112,
+          "secsPerCase": 0.2567,
+          "medianRunSecs": 1.594,
+          "score": 253.69511919804955,
+          "pass3": 0.16666666666666666,
+          "tests": 5,
+          "cases": 24,
+          "failureWeight": 5
+        },
+        "tooluse": {
+          "accuracy": 0,
+          "costPerCaseUsd": 0.00014981724137931032,
+          "secsPerCase": 0.2844166666666667,
+          "medianRunSecs": 2.351,
+          "score": -0.029963448275882598,
+          "pass3": 0,
+          "tests": 5,
+          "cases": 29,
+          "failureWeight": 5
+        }
+      },
+      "perceptionGap": 0.039393939393939315,
+      "perceptionGapCI": [
+        -0.19092171717171713,
+        0.2944570707070706
+      ],
+      "runsMissing": [],
+      "costIncomplete": false
+    }
+  ]
+}
