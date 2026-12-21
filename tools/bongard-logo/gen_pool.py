@@ -2,11 +2,16 @@
 """Generate a pool of Bongard problems for Benchm8 using NVIDIA's Bongard-LOGO library.
 
 Usage:
+  python3 -I gen_pool.py --bongard-repo PATH --holdout --out NEW_PRIVATE_DIR [--replay-key FILE]
+
+Pilot only:
   python3 -I gen_pool.py --bongard-repo PATH --out DIR [--n 100] [--base-seed 2026121700] [--only 1,5,9]
 
 Each problem i gets seed = base_seed + i*100 + attempt (attempt bumps when a draw fails validation),
 so any single problem can be regenerated on its own with --only i.
 """
+from pathlib import Path
+import tempfile
 import argparse, copy, json, math, os, random, re, sys
 
 ap = argparse.ArgumentParser()
@@ -17,7 +22,15 @@ ap.add_argument('--base-seed', type=int, default=2026121700)
 ap.add_argument('--only', default='')
 ap.add_argument('--seeds-from', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pool.json'),
                 help='manifest whose seeds --only replays, so earlier picks match the full run')
+ap.add_argument('--holdout', action='store_true', help='generate 30 private launch pairs in a new directory')
+ap.add_argument('--replay-key', help='private draw.key file for a full holdout replay')
 args = ap.parse_args()
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # also under python -I
+import holdout
+if args.holdout and (args.only or args.n != 100 or args.base_seed != 2026121700):
+    ap.error('pilot sampling flags are not supported in holdout mode')
+if args.replay_key and not args.holdout:
+    ap.error('--replay-key requires --holdout')
 REPO = os.path.abspath(args.bongard_repo)
 sys.path.insert(0, REPO)
 
@@ -37,6 +50,10 @@ from bongard.util_funcs import (get_human_designed_shape_annotations, get_attrib
                                 get_shape_super_classes)
 
 
+class InvalidTwin(ValueError):
+    """The candidate cannot safely be represented as a text twin."""
+
+
 class _ImgShim:  # newer Pillow can't resize a lazily loaded EPS; load and convert first
     @staticmethod
     def open(p):
@@ -52,7 +69,7 @@ ATT = os.path.join(REPO, 'data/human_designed_shapes_attributes.tsv')
 SHAPES = get_human_designed_shape_annotations(SA)
 SUP = get_shape_super_classes(SA)
 ATTRS = get_attribute_sampling_candidates(ATT)
-N_SIDE = 8  # 6 on the sheet + 2 queries per side
+N_SIDE = 9 if args.holdout else 8
 
 _scr.tracer(0, 0)
 _wn = turtle.Turtle()
@@ -347,8 +364,9 @@ def build_basic(rs, k):
         if len(negs) >= N_SIDE:
             break
     else:
-        raise RuntimeError('no basic candidate')
-    _used_basic.add(shape)
+        raise holdout.InsufficientCandidates('no basic candidate')
+    if not args.holdout:  # launch reserves only accepted shapes
+        _used_basic.add(shape)
     pos = [image_of(shape_actions(shape)) for _ in range(N_SIDE)]
     neg = [image_of(shape_actions(n)) for n in rs.choice(negs, N_SIDE, replace=False)]
     nm = SHAPES[shape][0]
@@ -380,10 +398,8 @@ def build_abs(rs, k):
     if len(spec) == 1:
         a = spec[0]
         P, Nn = abs_pool(a, 1), abs_pool(a, 0)
-        if a == 'convex':
-            pass
         if len(P) < N_SIDE or len(Nn) < N_SIDE:
-            raise RuntimeError('not enough clear candidates for %s' % a)
+            raise holdout.InsufficientCandidates('not enough clear candidates for %s' % a)
         pos_n = rs.choice(P, N_SIDE, replace=False); neg_n = rs.choice(Nn, N_SIDE, replace=False)
         yes, no = ABS_TEXT[a]
         rule = "Left: %s. Right: %s. Which shape it is, its size and its rotation do not matter." % (yes, no)
@@ -391,10 +407,11 @@ def build_abs(rs, k):
         a, b = spec
         A1, A0, B1, B0 = (set(abs_pool(a, 1)), set(abs_pool(a, 0)), set(abs_pool(b, 1)), set(abs_pool(b, 0)))
         pp, pn, np_ = sorted(A1 & B1), sorted(A1 & B0), sorted(A0 & B1)
-        if min(len(pp), len(pn) * 2, len(np_) * 2) < N_SIDE or len(pn) < N_SIDE // 2 or len(np_) < N_SIDE // 2:
-            raise RuntimeError('not enough clear candidates for %s' % spec)
+        if len(pp) < N_SIDE:
+            raise holdout.InsufficientCandidates('not enough positive candidates')
+        x, y = holdout.split_counts(N_SIDE, len(pn), len(np_), rs)
         pos_n = rs.choice(pp, N_SIDE, replace=False)
-        neg_n = list(rs.choice(pn, N_SIDE // 2, replace=False)) + list(rs.choice(np_, N_SIDE // 2, replace=False))
+        neg_n = list(rs.choice(pn, x, replace=False)) + list(rs.choice(np_, y, replace=False))
         rs.shuffle(neg_n)
         rule = ("Left: both hold - %s, and %s. Right: exactly one of the two holds (either %s, or %s)."
                 % (ABS_TEXT[a][0], ABS_TEXT[b][0], ABS_TEXT[a][1], ABS_TEXT[b][1]))
@@ -432,12 +449,20 @@ def box(paths):
     return ImageOps.expand(c, border=B_, fill='black')
 
 
-def write_problem(pdir, raw, seed):
+def write_problem(pdir, raw, seed, layout=None):
     rng = random.Random(seed)
-    pidx, nidx = list(range(N_SIDE)), list(range(N_SIDE))
+    size = N_SIDE
+    pidx, nidx = list(range(size)), list(range(size))
     pos = [os.path.join(raw, '1', '%d.png' % i) for i in pidx]
     neg = [os.path.join(raw, '0', '%d.png' % i) for i in nidx]
-    rng.shuffle(pos); rng.shuffle(neg)
+    if layout:
+        left, right, queries = layout
+        q = [((pos if side == 'left' else neg)[i], side) for side, i in queries]
+        pos, neg = [pos[i] for i in left], [neg[i] for i in right]
+    else:
+        rng.shuffle(pos); rng.shuffle(neg)
+        q = [(p, 'left') for p in pos[6:]] + [(p, 'right') for p in neg[6:]]
+        rng.shuffle(q)
     num = lambda p: int(os.path.basename(p)[:-4])
     L, Rb = box(pos[:6]), box(neg[:6])
     gap = 60
@@ -447,8 +472,6 @@ def write_problem(pdir, raw, seed):
     ImageDraw.Draw(sheet).line([(x, 20), (x, sheet.height - 20)], fill='black', width=6)
     os.makedirs(pdir, exist_ok=True)
     sheet.save(os.path.join(pdir, 'sheet.png'))
-    q = [(p, 'left') for p in pos[6:]] + [(p, 'right') for p in neg[6:]]
-    rng.shuffle(q)
     for i, (pth, _) in enumerate(q, 1):
         panel(pth, 400).save(os.path.join(pdir, 'query-%d.png' % i))
     order = ([num(p) for p in pos[:6]], [num(p) for p in neg[:6]], [(side, num(p)) for p, side in q])
@@ -558,6 +581,22 @@ def _stroke(moves, tail, start, heading, trng):
     return lines
 
 
+def decoded(lines):
+    """Validate the actual rounded script, including reversal and joint changes."""
+    x, y, h = (float(v.split('=')[1]) for v in lines[0].split()[1:])
+    moves, turn = [], 0.0
+    for line in lines[1:]:
+        parts = line.split()
+        if parts[0] == 'turn':
+            turn = float(parts[2]) * (1 if parts[1] == 'left' else -1)
+            continue
+        move = (('line', float(parts[1])) if parts[0] == 'line' else
+                ('arc', 1 if parts[1] == 'left' else -1, float(parts[3]), float(parts[5])))
+        moves.append((turn, move))
+        turn = 0.0
+    return moves, 0, (x, y), h
+
+
 def _check_stroke(actions, scales, start, heading, end):
     """The twin's geometry must match what the painter drew."""
     _wn.penup(); _wn.goto(*start); _wn.setheading(heading)
@@ -642,15 +681,23 @@ def panel_program(img, trng, jit=None, side=None):
             rot, scale = trng.uniform(0, 360), trng.uniform(0.75, 1.3)
             new = [_jitter(mv, st, hd, centre, rot, scale, amp, jit['sweep'], trng) for mv, _, st, hd in strokes]
             if any(n is None for n in new):
-                raise SystemExit('cannot jitter a full-circle arc')
+                raise InvalidTwin('cannot jitter a full-circle arc')
             new = [(mv, tl, st, hd) for mv, st, hd, tl in new]
+            if args.holdout:
+                scripts = [_stroke(mv, tl, st, hd, trng) for mv, tl, st, hd in new]
+                if jit['check'](strokes, list(map(decoded, scripts)), side):
+                    return '\n'.join(('stroke %d\n' % n if len(scripts) > 1 else '') + '\n'.join(lines)
+                                     for n, lines in enumerate(scripts, 1)), tries
+                if tries % 20 == 0:
+                    amp /= 2
+                continue
             if jit['check'](strokes, new, side):
                 strokes = new
                 break
             if tries % 20 == 0:
                 amp /= 2
         else:
-            raise SystemExit('jitter kept flipping a label')
+            raise InvalidTwin('jitter kept flipping a label')
     out = []
     for n, (mv, tl, st, hd) in enumerate(strokes, 1):
         lines = _stroke(mv, tl, st, hd, trng)
@@ -677,7 +724,8 @@ def make_check(typ, concept, pos, neg):
             return [has_curve(st) if a == 'has_curve' else classify(ms[0], a) for a in attrs]
         def check(orig, new, side):
             lo, ln = label(orig), label(new)
-            return None not in ln and lo == ln
+            expected = len(attrs) if side == 'left' else len(attrs) - 1
+            return None not in ln and lo == ln and sum(ln) == expected
         return check
     if typ == 'basic':
         def canon(img):
@@ -694,6 +742,25 @@ def make_check(typ, concept, pos, neg):
                 return all(to_pos + 0.05 < shape_dist(q, n) for n in N)
             o = metrics(_points(orig[0][2], orig[0][3], orig[0][0]), sym=False)['pts']
             return to_pos > 0.12 and shape_dist(q, o) + 0.05 < to_pos
+        return check
+    if args.holdout:
+        # Free-form figures may swap stroke order. Each must still match the
+        # template (left), or exactly one must clearly differ (right).
+        from itertools import permutations
+        template = pos[0]
+        refs = []
+        for acts, scales in zip(template.get_actions(), template.get_scaling_factors()):
+            moves, _ = _moves(acts, scales)
+            refs.append(metrics(_points((0, 0), 0, moves), sym=False)['pts'])
+
+        def distance(strokes):
+            costs = [[shape_dist(g['pts'], ref) for ref in refs] for g in m_of(strokes)]
+            return min(max(row[j] for row, j in zip(costs, order)) for order in permutations(range(len(refs))))
+
+        def check(orig, new, side):
+            if side == 'left':
+                return distance(orig) < 0.12 and distance(new) < 0.12
+            return distance(orig) > 0.18 and distance(new) > 0.18
         return check
     return lambda orig, new, side: True
 
@@ -721,6 +788,10 @@ def diffable(twin):
     return [(i, j) for i, a in enumerate(L) for j, b in enumerate(Rr) if _edit(a, b) <= 1]
 
 
+def twin_queries(pos, neg, queries, program):
+    return [program((pos if side == 'left' else neg)[i], side) for side, i in queries]
+
+
 def write_twin(pdir, pos, neg, order, seed, typ, concept):
     pos_sheet, neg_sheet, q = order
     jit = dict(JITTER[typ], check=make_check(typ, concept, pos, neg))
@@ -733,10 +804,13 @@ def write_twin(pdir, pos, neg, order, seed, typ, concept):
             return text
         left = [prog(pos[i], 'left') for i in pos_sheet]
         right = [prog(neg[i], 'right') for i in neg_sheet]
-        trng.shuffle(left); trng.shuffle(right)
+        if not args.holdout:
+            trng.shuffle(left); trng.shuffle(right)
         twin = {'left': left, 'right': right,
-                'queries': [prog((pos if side == 'left' else neg)[i], side) for side, i in q]}
-        bad = diffable(twin)
+                'queries': twin_queries(pos, neg, q, prog)}
+        compared = {s: twin[s] + [p for p, (label, _) in zip(twin['queries'], q) if label == s]
+                    for s in holdout.SIDES} if args.holdout else twin
+        bad = diffable(compared)
         if not bad:
             break
     json.dump(twin, open(os.path.join(pdir, 'twin.json'), 'w'), indent=2)
@@ -748,54 +822,107 @@ def write_twin(pdir, pos, neg, order, seed, typ, concept):
 # ---------------------------------------------------------------- main
 TYPES = ['free-form', 'basic', 'abstract']
 BUILD = {'free-form': build_ff, 'basic': build_basic, 'abstract': build_abs}
-only = {int(x) for x in args.only.split(',') if x}
-os.makedirs(args.out, exist_ok=True)
-manifest_path = os.path.join(args.out, 'pool.local.json')
-manifest = {m['id']: m for m in json.load(open(manifest_path))} if os.path.exists(manifest_path) else {}
-known = {}
-if only and os.path.exists(args.seeds_from):
-    known = {m['id']: m['seed'] for m in json.load(open(args.seeds_from))}
-for i in range(1, args.n + 1):
-    typ = TYPES[(i - 1) % 3]
-    k = (i - 1) // 3
-    pid = 'gen-%03d' % i
-    if only and i not in only:
-        # basic problems never reuse a shape, so replay the picks this problem made in the full run
-        if typ == 'basic' and i < max(only) and pid in known:
-            for attempt in range(known[pid] - args.base_seed - i * 100 + 1):
-                try:
-                    build_basic(np.random.RandomState(args.base_seed + i * 100 + attempt), k + attempt * 7)
-                except RuntimeError:
-                    pass
-        continue
-    for attempt in range(20):
-        seed = args.base_seed + i * 100 + attempt
-        rs = np.random.RandomState(seed)
-        try:
-            pos, neg, rule, concept, scale = BUILD[typ](rs, k + attempt * 7)
-        except RuntimeError as e:
-            print(pid, 'attempt', attempt, 'rejected:', e)
+def launch():
+    root = Path(args.out)
+    key = holdout.private_root(root, args.replay_key)
+    rows = []
+    for i in range(30):
+        pid, typ = 'launch-%03d' % (i + 1), TYPES[i % 3]
+        layout = holdout.layout(key, pid)
+        rng = random.Random(f'{key}:candidate:{pid}')
+        for attempt in range(100):
+            seed = rng.getrandbits(32)
+            rs = np.random.RandomState(seed)
+            try:
+                slot = i // 3 + attempt * 7
+                if typ == 'abstract':
+                    safe = [j for j, spec in enumerate(ABS_SPECS) if 'symmetric' not in spec]
+                    slot = safe[slot % len(safe)]
+                pos, neg, rule, concept, scale = BUILD[typ](rs, slot)
+                with tempfile.TemporaryDirectory(dir=root) as tmp:
+                    raw = Path(tmp) / 'png'
+                    _wn.clear()
+                    prob = BongardProblem(positive_bongard_images=pos, negative_bongard_images=neg, problem_name=pid)
+                    painter = BongardProblemPainter(scaling_factors_range=scale, magnifier_effect=True, random_seed=seed)
+                    painter.create_bongard_problem(prob, os.path.join(tmp, 'ps'), str(raw))
+                    if not all(raw_ok(raw / s / f'{j}.png') for s in '01' for j in range(N_SIDE)):
+                        continue
+                    folder = Path(tmp) / 'pair'
+                    queries, order = write_problem(folder, raw, seed, layout)
+                    if write_twin(folder, pos, neg, order, seed, typ, concept):
+                        continue
+                    answer = dict(rule=rule, queries=queries, type=typ)
+                    (folder / 'answer.json').write_text(json.dumps(answer, indent=2))
+                    folder.rename(root / pid)
+                if typ == 'basic':
+                    _used_basic.add(concept[3:])
+                rows.append(dict(id=pid, type=typ, attempt=attempt, sha256=holdout.digests(root / pid)))
+                print(pid, 'accepted', flush=True)
+                break
+            except (holdout.InsufficientCandidates, InvalidTwin):
+                continue
+        else:
+            raise SystemExit(f'{pid}: exhausted candidates')
+    (root / 'pool.local.json').write_text(json.dumps(rows, indent=2))
+    holdout.verify(root)
+
+
+def pilot():
+    only = {int(x) for x in args.only.split(',') if x}
+    os.makedirs(args.out, exist_ok=True)
+    manifest_path = os.path.join(args.out, 'pool.local.json')
+    manifest = {m['id']: m for m in json.load(open(manifest_path))} if os.path.exists(manifest_path) else {}
+    known = {}
+    if only and os.path.exists(args.seeds_from):
+        known = {m['id']: m['seed'] for m in json.load(open(args.seeds_from))}
+    for i in range(1, args.n + 1):
+        typ = TYPES[(i - 1) % 3]
+        k = (i - 1) // 3
+        pid = 'gen-%03d' % i
+        if only and i not in only:
+            # basic problems never reuse a shape, so replay the picks this problem made in the full run
+            if typ == 'basic' and i < max(only) and pid in known:
+                for attempt in range(known[pid] - args.base_seed - i * 100 + 1):
+                    try:
+                        build_basic(np.random.RandomState(args.base_seed + i * 100 + attempt), k + attempt * 7)
+                    except RuntimeError:
+                        pass
             continue
-        raw = os.path.join(args.out, '_raw', pid)
-        _wn.clear()  # scratch drawings from sampling/geometry share the canvas
-        prob = BongardProblem(positive_bongard_images=pos, negative_bongard_images=neg, problem_name=pid)
-        BongardProblemPainter(scaling_factors_range=scale, magnifier_effect=True, random_seed=seed).create_bongard_problem(
-            prob, os.path.join(raw, 'ps'), os.path.join(raw, 'png'))
-        pngs = [os.path.join(raw, 'png', s, '%d.png' % j) for s in '01' for j in range(N_SIDE)]
-        if not all(raw_ok(p) for p in pngs):
-            print(pid, 'attempt', attempt, 'rejected: figure clipped at panel edge')
-            continue
-        pdir = os.path.join(args.out, pid)
-        queries, order = write_problem(pdir, os.path.join(raw, 'png'), seed)
-        bad = write_twin(pdir, pos, neg, order, seed, typ, concept)
-        if bad:
-            print(pid, 'twin still diffable (left, right):', bad)
-        ans = {'rule': rule, 'queries': queries, 'type': typ, 'seed': seed}
-        json.dump(ans, open(os.path.join(pdir, 'answer.json'), 'w'), indent=2)
-        manifest[pid] = dict(id=pid, type=typ, concept=concept, rule=rule, queries=queries, seed=seed)
-        print(pid, typ, concept, queries, flush=True)
-        break
+        for attempt in range(20):
+            seed = args.base_seed + i * 100 + attempt
+            rs = np.random.RandomState(seed)
+            try:
+                pos, neg, rule, concept, scale = BUILD[typ](rs, k + attempt * 7)
+            except RuntimeError as e:
+                print(pid, 'attempt', attempt, 'rejected:', e)
+                continue
+            raw = os.path.join(args.out, '_raw', pid)
+            _wn.clear()  # scratch drawings from sampling/geometry share the canvas
+            prob = BongardProblem(positive_bongard_images=pos, negative_bongard_images=neg, problem_name=pid)
+            BongardProblemPainter(scaling_factors_range=scale, magnifier_effect=True, random_seed=seed).create_bongard_problem(
+                prob, os.path.join(raw, 'ps'), os.path.join(raw, 'png'))
+            pngs = [os.path.join(raw, 'png', s, '%d.png' % j) for s in '01' for j in range(N_SIDE)]
+            if not all(raw_ok(p) for p in pngs):
+                print(pid, 'attempt', attempt, 'rejected: figure clipped at panel edge')
+                continue
+            pdir = os.path.join(args.out, pid)
+            queries, order = write_problem(pdir, os.path.join(raw, 'png'), seed)
+            bad = write_twin(pdir, pos, neg, order, seed, typ, concept)
+            if bad:
+                print(pid, 'twin still diffable (left, right):', bad)
+            ans = {'rule': rule, 'queries': queries, 'type': typ, 'seed': seed}
+            json.dump(ans, open(os.path.join(pdir, 'answer.json'), 'w'), indent=2)
+            manifest[pid] = dict(id=pid, type=typ, concept=concept, rule=rule, queries=queries, seed=seed)
+            print(pid, typ, concept, queries, flush=True)
+            break
+        else:
+            raise SystemExit('could not build %s' % pid)
+        json.dump([manifest[k_] for k_ in sorted(manifest)], open(manifest_path, 'w'), indent=1)
+    print('done', len(manifest))
+
+
+if __name__ == '__main__':
+    if args.holdout:
+        launch()
     else:
-        raise SystemExit('could not build %s' % pid)
-    json.dump([manifest[k_] for k_ in sorted(manifest)], open(manifest_path, 'w'), indent=1)
-print('done', len(manifest))
+        pilot()
