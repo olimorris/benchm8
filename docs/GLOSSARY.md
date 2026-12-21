@@ -64,7 +64,7 @@ The same **Bongard problem** presented as drawing instructions instead of images
 The share of **queries** classified correctly, before any adjustment for guessing or credit for the explanation.
 
 **Rule score**:
-The fraction of available points **judges** award for explaining the hidden rule, averaged across judges. It excludes credit for classifying **queries**.
+How well the explanation identifies the hidden rule. The **pilot** averaged the judges’ points. In the Sol trial, the rule score multiplies the credit for classifying **queries**: full credit for a correct or equivalent explanation, half for a partial one and none for a missing or unanimously incorrect one. Disagreements and plausible alternative rules need review.
 
 **Representation gap**:
 Visual **accuracy** minus **text twin** accuracy, in percentage points. A visual result of 80% and a text result of 90% give a gap of −10 points; the difference alone cannot tell us why the model did worse on images.
