@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { isAbsolute, resolve, sep } from 'node:path';
+import { loadLaunch } from './launch.ts';
 import type { CaseMap, ScoringConfig } from './scoring.ts';
 
 export const ROOT = resolve(import.meta.dirname, '..');
@@ -69,8 +70,45 @@ export function loadCaseMap(): CaseMap {
   return map;
 }
 
-export const suiteDir = (suite: string) => resolve(ROOT, 'suites', suite);
-export const resultsDir = (suite: string) => resolve(ROOT, 'results', suite);
+/** A launch root is pre-created by its owner, never guessed or created under the checkout. */
+export function launchPaths(suite: string, pilotManifest = resolve(ROOT, 'suites/v1/manifest.json')) {
+  const path = process.env.BENCHM8_LAUNCH_ROOT;
+  if (suite !== 'v1' || !path || !isAbsolute(path)) throw new UsageError('v1 requires an absolute BENCHM8_LAUNCH_ROOT');
+  const root = realpathSync(path);
+  const repo = realpathSync(ROOT);
+  const stat = lstatSync(root);
+  if (root === repo || root.startsWith(repo + sep) || !stat.isDirectory() || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) {
+    throw new UsageError('use a private directory (0700) outside the checkout');
+  }
+  const suites = resolve(root, 'suites', suite);
+  const results = resolve(root, 'results', suite);
+  for (const dir of [resolve(root, 'suites'), suites, resolve(root, 'results'), results]) {
+    const entry = lstatSync(dir, { throwIfNoEntry: false });
+    if (entry && !entry.isDirectory()) throw new UsageError('unsafe launch directory: ' + dir);
+  }
+  const manifest = resolve(suites, 'manifest.json');
+  const runs = resolve(results, 'runs.jsonl');
+  const errors = resolve(results, 'errors.jsonl');
+  for (const file of [manifest, runs, errors, resolve(results, 'leaderboard.json')]) {
+    const entry = lstatSync(file, { throwIfNoEntry: false });
+    if (entry && (!entry.isFile() || entry.nlink !== 1)) throw new UsageError('unsafe launch file: ' + file);
+  }
+  return { root, suites, results, manifest, runs, errors, pilotManifest, projectId: PROJECT_ID };
+}
+
+/** Historical manifests remain available to read-only analyses. */
+export function suiteDir(suite: string) {
+  if (process.env.BENCHM8_LAUNCH_ROOT !== undefined) return launchPaths(suite).suites;
+  if (!/^[a-zA-Z0-9_-]+$/.test(suite)) throw new UsageError('invalid suite name');
+  return resolve(ROOT, 'suites', suite);
+}
+
+/** Only complete launch cohorts can be used by the leaderboard commands. */
+export function resultsDir(suite: string) {
+  const paths = launchPaths(suite);
+  loadLaunch(paths, loadModels(), true);
+  return paths.results;
+}
 
 /** For a model not in models.json (release day), read vendor, prices and temperature support from OpenRouter. */
 export async function lookupOpenRouterModel(id: string): Promise<SubjectModel> {

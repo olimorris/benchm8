@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { loadCaseMap, loadModels, resultsDir, suiteDir, supersededReason, type SubjectModel } from '../config.ts';
+import { ROOT, loadCaseMap, loadModels, resultsDir, suiteDir, supersededReason, type SubjectModel } from '../config.ts';
 import { acceptedFingerprints, type Manifest } from '../manifest.ts';
 import { readJsonl, type RunRecord } from '../runs.ts';
 import { leaderboard, validateCaseMap, type CaseMap, type LeaderboardRow, type ScorableRun, type ScoringConfig } from '../scoring.ts';
@@ -79,14 +79,18 @@ export function loadManifest(suite: string): Manifest | null {
 }
 
 export function score(suite: string): Leaderboard {
-  const dir = resultsDir(suite);
+  const pilot = process.env.BENCHM8_LAUNCH_ROOT === undefined;
+  const manifest = loadManifest(suite);
+  if (!manifest) throw new Error('missing suite manifest');
+  const dir = pilot ? resolve(ROOT, 'results', suite) : resultsDir(suite);
   const runs = readJsonl<RunRecord>(resolve(dir, 'runs.jsonl'));
   if (!runs.length) throw new Error(`no runs in ${resolve(dir, 'runs.jsonl')}`);
-  const manifest = loadManifest(suite);
   const models = loadModels();
   const board = buildLeaderboard({ suite, runs, manifest, subjects: models.subjects, caseMap: loadCaseMap(), config: models.scoring });
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(resolve(dir, 'leaderboard.json'), JSON.stringify(board, null, 2) + '\n');
+  if (!pilot) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(resolve(dir, 'leaderboard.json'), JSON.stringify(board, null, 2) + '\n');
+  }
   console.log(formatTable(board.rows));
   if (!board.strictDataCases) console.log('\nnote: a data test has no case map in config/cases.json; its checks scored one case each');
   for (const r of board.rows) if (r.runsMissing.length) console.log(`\n${r.model} is incomplete: ${r.runsMissing.join(', ')}`);

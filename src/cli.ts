@@ -4,14 +4,17 @@ import { N8nMcp } from './mcp.ts';
 import { freeze } from './commands/freeze.ts';
 import { run } from './commands/run.ts';
 import { score } from './commands/score.ts';
-import { publish } from './commands/publish.ts';
+import type { VerifyLaunch } from './launch.ts';
+
+// A future provider must fetch current workflow dependencies and verify private Drive bytes.
+function launchVerifier(): VerifyLaunch {
+  throw new UsageError('Live verification unavailable. See docs/v1-launch.md');
+}
 
 const USAGE = `benchm8 <command> --suite <name> [options]
 
-  freeze   --suite v1                         snapshot every benchm8-test workflow and its fingerprint
-  run      --suite v1 [--model <id>]... [--runs 3] [--tests <glob>] [--concurrency 4]
-  score    --suite v1                         aggregate runs.jsonl into leaderboard.json
-  publish  --suite v1                         send leaderboard and runs to the results sheet
+  score    --suite v1    print pilot scores or write a complete private launch leaderboard
+  freeze, run and publish are blocked pending live verification and safe staging.
 `;
 
 async function main() {
@@ -28,16 +31,18 @@ async function main() {
   });
   const command = positionals[0];
   if (values.help || !command) return console.log(USAGE);
-  const env = loadEnv();
+
   const suite = values.suite!;
 
   if (command === 'score') return void score(suite);
-  if (command === 'publish') return publish(suite, env.publishUrl);
+  if (command === 'publish') throw new UsageError('Publishing blocked pending safe staging. See docs/v1-launch.md');
   if (command !== 'freeze' && command !== 'run') throw new UsageError(`unknown command "${command}"\n\n${USAGE}`);
 
+  const verify = launchVerifier();
+  const env = loadEnv();
   const mcp = await N8nMcp.connect(env.mcpUrl, requireMcpToken(env.mcpToken, command));
   try {
-    if (command === 'freeze') await freeze(mcp, suite);
+    if (command === 'freeze') await freeze(mcp, suite, verify);
     else
       await run(mcp, loadModels(), {
         suite,
@@ -45,7 +50,7 @@ async function main() {
         runs: positiveInt(values.runs!, 'runs'),
         tests: values.tests,
         concurrency: positiveInt(values.concurrency!, 'concurrency'),
-      });
+      }, verify);
   } finally {
     await mcp.close();
   }

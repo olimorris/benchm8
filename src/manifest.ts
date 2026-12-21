@@ -13,7 +13,15 @@ export interface ManifestTest {
   previousFingerprints?: string[];
 }
 
+export interface LaunchRevision {
+  cohort: string;
+  assetsDigest: string; // trusted private Drive ID, revision and byte-hash inventory
+  modelsDigest: string;
+  dependenciesDigest: string; // effective workflow settings, published versions, tools and judge
+}
+
 export interface Manifest {
+  launch?: LaunchRevision;
   suite: string;
   projectId: string;
   frozenAt: string;

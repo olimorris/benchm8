@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { JudgeScore } from './scoring.ts';
 
@@ -9,6 +9,7 @@ export interface Check {
 }
 
 export interface RunRecord {
+  launch?: import('./manifest.ts').LaunchRevision & { manifestDigest: string };
   suite: string;
   runId: string;
   model: string;
@@ -40,10 +41,16 @@ export interface RunRecord {
 
 export const runKey = (model: string, testId: string, run: number) => `${model}|${testId}|${run}`;
 
-export function readJsonl<T>(path: string): T[] {
-  if (!existsSync(path)) return [];
-  return readFileSync(path, 'utf8')
-    .split('\n')
+export function readJsonl<T>(path: string, requireTerminator = false): T[] {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw err;
+  }
+  if (requireTerminator && text && !text.endsWith('\n')) throw new Error('unterminated JSONL: ' + path);
+  return text.split('\n')
     .filter((line) => line.trim())
     .map((line) => JSON.parse(line) as T);
 }
