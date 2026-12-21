@@ -1,0 +1,31 @@
+pilot_test_id,prompt_author,generator_author,rubric_author,reference_author,solver_review,blind_review,design_credit,evidence
+bongard-gen-003,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-gen-007,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-gen-008,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-gen-009,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-gen-016,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-gen-023,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-gen-025,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-gen-030,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-gen-039,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-gen-086,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-text-gen-003,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-text-gen-007,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-text-gen-008,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-text-gen-009,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-text-gen-016,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-text-gen-023,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-text-gen-025,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-text-gen-030,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-text-gen-039,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+bongard-text-gen-086,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+data-campaign-stats,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+data-crm-leads,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+data-inventory-ledger-replay,unknown,unknown,unknown,unknown,unverified,unverified,Claude Fable 5.2 (challenge design),2e39571 + ea61175
+data-payout-reconciliation,unknown,unknown,unknown,unknown,unverified,unverified,Claude Fable 5.2 (challenge design),2e39571 + ea61175
+data-sla-business-hours,unknown,unknown,unknown,unknown,unverified,unverified,Claude Fable 5.2 (challenge design),2e39571 + ea61175
+tooluse-install-reschedule,unknown,unknown,unknown,unknown,unverified,unverified,Claude Fable 5.2 (challenge design),2e39571 + ea61175
+tooluse-invoice-reminders,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+tooluse-meeting-scheduling,unknown,unknown,unknown,unknown,unverified,unverified,unknown,
+tooluse-refund-desk,unknown,unknown,unknown,unknown,unverified,unverified,Claude Fable 5.2 (challenge design),2e39571 + ea61175
+tooluse-renewals-sweep,unknown,unknown,unknown,unknown,unverified,unverified,Claude Fable 5.2 (challenge design),2e39571 + ea61175
