@@ -4,3 +4,8 @@ suites/
 results/**/runs.jsonl
 results/**/errors.jsonl
 results/pilot/
+__pycache__/
+answer.json
+pool.local.json
+draw.key
+launch-*/
