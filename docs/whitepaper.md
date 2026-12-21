@@ -137,7 +137,9 @@ $$
 u^{\text{bongard}}_{r} = \max\!\left(0,\; \frac{\ell_r / 4 - 1/2}{1/2}\right). \tag{2}
 $$
 
-We chose not to gate label credit on the judged rule statement, because doing so would make the exact, code-checked part of the score depend on the LLM judges.
+The December pilot scored labels and explanations separately and added their weighted contributions. All results in this paper use that method.
+
+**Follow-up trial (not included in the results).** For both images and drawing instructions, we multiply the label credit in equation (2) by 1 for a correct or equivalent explanation, 0.5 for a partial explanation and 0 for a missing or unanimously incorrect explanation. Judges compare meaning rather than wording. A disagreement or plausible alternative rule leaves the puzzle unscored pending review. For example, three correct labels and a partial explanation earn 0.25. Unlike the pilot, this lets judges withhold all puzzle credit even for four correct labels. The pilot’s 30% limit on judge influence therefore does not apply to these trial puzzles. We retain raw label accuracy separately.
 
 ### 4.2 The judge panel
 

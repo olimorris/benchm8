@@ -10,7 +10,7 @@ Do not select on one family’s score or on which model wins. Before seeing mode
 
 ## What changes in scoring
 
-Keep 5:5:1 failure weights, equal visual/text weighting, token cost and existing judge shares. The representation gap is blended visual minus text accuracy. Report raw labels and judged rule quality alongside it. Bootstrap entire visual/text pairs with all repeats. Neither a gap nor a gap in rule scores identifies a pure visual deficit.
+Keep 5:5:1 failure weights, equal visual/text weighting, token cost and business judge shares. The December pilot used an additive rule weight. The [Sol trial](sol-trial.md) multiplies above-chance label credit by rule correctness instead. The representation gap is visual minus text accuracy under the same scoring method. Report raw labels and judged rule quality alongside it. Bootstrap entire visual/text pairs with all repeats. Neither a gap nor a gap in rule scores identifies a pure visual deficit.
 
 Uniform independent guesses still average 2/4 labels and 3/16 (18.75%) of deterministic credit. Of the 14 possible keys, four have one left, six have two and four have three. Guessing uniformly from those same 14 earns 38/196 (19.39%); a fixed balanced guess earns 3/14 (21.43%), the best blind fixed pattern. All give 50% raw label accuracy in expectation. None of these baselines includes a judge. Recompute empirical baselines privately on the frozen draw.
 

@@ -26,6 +26,7 @@ console.log('Five-test sample:', sample.join(', '));
 console.log('Judges:', judges.map(j => j.id).join(', '));
 // Scenario, not measured usage or a provider limit. Assume both judges on every test.
 const panel = judges.reduce((sum, j) => sum + 3000 * j.promptPrice + 1000 * j.completionPrice, 0);
+console.log('Separate calibration: four judge executions, USD', (panel * 2).toFixed(2));
 for (const stage of ['sample', 'full']) {
   let runs = 0, subject = 0;
   for (const [id, costs] of groups) {
