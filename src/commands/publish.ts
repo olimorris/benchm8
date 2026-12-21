@@ -12,26 +12,45 @@ const whole = (x: number | null | undefined) => (x == null ? null : Math.round(x
  * Scores are rounded to whole numbers, as the leaderboard shows them.
  */
 export function leaderboardRows(rows: LeaderboardRow[]) {
-  return rows.map(({ categories, score, scoreCI, accuracyCI, perceptionGapCI, runsMissing, ...rest }) => ({
-    ...rest,
-    score: whole(score),
-    score_lo: whole(scoreCI?.[0]),
-    score_hi: whole(scoreCI?.[1]),
-    accuracy_lo: accuracyCI[0],
-    accuracy_hi: accuracyCI[1],
-    perceptionGap_lo: perceptionGapCI?.[0] ?? null,
-    perceptionGap_hi: perceptionGapCI?.[1] ?? null,
-    runsMissing: runsMissing.join('; '),
-    ...Object.fromEntries(
-      Object.entries(categories).flatMap(([cat, c]) => [
-        [`accuracy_${cat}`, c.accuracy],
-        [`costPerCaseUsd_${cat}`, c.costPerCaseUsd],
-        [`score_${cat}`, whole(c.score)],
-        [`pass3_${cat}`, c.pass3],
-        ...Object.entries(c.groups ?? {}).map(([g, v]) => [`accuracy_${cat}_${g}`, v.accuracy]),
-      ]),
-    ),
-  }));
+  return rows.map((row) => {
+    const {
+      categories, score, scoreCI, accuracyCI, representationGapCI = row.perceptionGapCI,
+      perceptionGapCI, labelGapCI, ruleGapCI, runsMissing, ...rest
+    } = row;
+    return {
+      ...rest,
+      score: whole(score),
+      score_lo: whole(scoreCI?.[0]),
+      score_hi: whole(scoreCI?.[1]),
+      accuracy_lo: accuracyCI[0],
+      accuracy_hi: accuracyCI[1],
+      representationGap: row.representationGap ?? row.perceptionGap,
+      representationGap_lo: representationGapCI?.[0] ?? null,
+      representationGap_hi: representationGapCI?.[1] ?? null,
+      labelGap_lo: labelGapCI?.[0] ?? null,
+      labelGap_hi: labelGapCI?.[1] ?? null,
+      ruleGap_lo: ruleGapCI?.[0] ?? null,
+      ruleGap_hi: ruleGapCI?.[1] ?? null,
+      perceptionGap_lo: perceptionGapCI?.[0] ?? null,
+      perceptionGap_hi: perceptionGapCI?.[1] ?? null,
+      runsMissing: runsMissing.join('; '),
+      ...Object.fromEntries(
+        Object.entries(categories).flatMap(([cat, c]) => [
+          [`accuracy_${cat}`, c.accuracy],
+          [`costPerCaseUsd_${cat}`, c.costPerCaseUsd],
+          [`score_${cat}`, whole(c.score)],
+          [`pass3_${cat}`, c.pass3],
+          ...Object.entries(c.groups ?? {}).flatMap(([g, v]) =>
+            (['accuracy', 'labelAccuracy', 'ruleScore'] as const).flatMap((metric) => {
+              const column = `${metric}_${cat}_${g}`;
+              const ci = v[`${metric}CI`];
+              return [[column, v[metric]], [column + '_lo', ci?.[0] ?? null], [column + '_hi', ci?.[1] ?? null]];
+            }),
+          ),
+        ]),
+      ),
+    };
+  });
 }
 
 export function runRows(runs: RunRecord[]) {
