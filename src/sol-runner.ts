@@ -19,7 +19,7 @@ export interface TrialHost {
   start(request: Request, name: string): Promise<string>;
   receipt(workflowId: string, executionId: string, name: string): Promise<Json>;
 }
-export type Phase = 'calibrate' | 'sample' | 'replay';
+export type Phase = 'calibrate' | 'sample' | 'replay' | 'audit';
 export interface Options { root: string; pin: string; phase: Phase; stopUsd: number }
 
 function journal(root: string) {
@@ -78,9 +78,10 @@ function validateResult(ex: Json, test: typeof tests[number]) {
 /** The two approvals are separate. Replay never starts or polls an execution. */
 export async function runTrial(host: TrialHost, opts: Options) {
   const { pin, phase, stopUsd } = opts;
-  check(['calibrate', 'sample', 'replay'].includes(phase) && Number.isFinite(stopUsd) && stopUsd > 0, 'Invalid trial options');
+  check(['calibrate', 'sample', 'replay', 'audit'].includes(phase) && Number.isFinite(stopUsd) && stopUsd > 0, 'Invalid trial options');
   const store = journal(opts.root);
-  const replay = phase === 'replay';
+  const replay = phase === 'replay' || phase === 'audit';
+  const expandedNames: string[] = [];
   const inventory: Inventory = replay ? store.read('inventory') : await host.inventory();
   check(inventory, 'No saved trial inventory');
   const state = inspect(inventory);
@@ -139,7 +140,16 @@ export async function runTrial(host: TrialHost, opts: Options) {
       check(['incorrect', 'partial', 'correct', 'alternative'].includes(out.verdict) && out.reason?.trim(), 'Invalid rule judgement');
       return out;
     }
-    const raw = nodeOutput(ex, 'Score candidate against rubric')?.output?.scores;
+    let raw = nodeOutput(ex, 'Score candidate against rubric')?.output?.scores;
+    // Diagnostic only: never trust positional renaming by the workflow during a trial.
+    if (phase === 'audit' && Array.isArray(raw) && raw.length === rubric.length) {
+      raw = raw.map((s, i) => {
+        const { criterion, description } = rubric[i];
+        if (s?.criterion !== criterion + ' - ' + description) return s;
+        if (!expandedNames.includes(name)) expandedNames.push(name);
+        return { ...s, criterion };
+      });
+    }
     check(Array.isArray(raw) && raw.length === rubric.length && raw.every((s, i) => s.criterion === rubric[i].criterion &&
       Number.isInteger(s.score) && s.score >= 0 && s.score <= 3 && s.reason?.trim()) &&
       digest(raw) === digest(out.scores) && out.max === 3 * rubric.length &&
@@ -159,6 +169,7 @@ export async function runTrial(host: TrialHost, opts: Options) {
     calibration.push(scores);
   }
   const matched = calibration.every(([a, b]) => digest(a) === digest(b));
+  if (phase === 'audit') return { matched: matched && !expandedNames.length, expandedNames, calibration, spend, cost };
   if (phase === 'calibrate') return { matched, calibration, spend, cost };
   check(matched, 'Judge calibration differs: review before Sol');
   const results = [];
