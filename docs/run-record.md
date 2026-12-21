@@ -178,8 +178,7 @@ Each row, ranked by `score` descending:
 | `secsPerCase`, `medianRunSecs` | median model seconds per case and per run, averaged over categories |
 | `pass3` | share of cases that pass in all three runs, averaged over categories |
 | `categories` | per category: `accuracy, costPerCaseUsd, secsPerCase, medianRunSecs, score, pass3, tests, cases, failureWeight`, where `score` is `1000 × (1 − K / w)` for the category alone; bongard adds `groups.visual` and `groups.text` (`accuracy, costPerCaseUsd, score, pass3, tests, cases`), which count half each |
-| `representationGap`, `representationGapCI` | Visual minus text blended accuracy and paired 95% interval, null without both. Legacy JSON aliases: `perceptionGap` and `perceptionGapCI`. |
-| `labelGap`, `ruleGap` | Visual minus text raw share of labels correct and mean judged rule fraction respectively. Each has a matching CI field. The visual and text groups expose `labelAccuracy` and `ruleScore` alongside the blend, each with a CI. Missing usable judges count as zero per pilot convention. |
+| `perceptionGap`, `perceptionGapCI` | Bongard visual accuracy minus text-twin accuracy, and its 95% interval; null without both |
 | `runs`, `tests`, `cases` | counts behind the row |
 | `runsMissing` | tests with fewer runs than `runsPerTest`; the row is still scored |
 | `costIncomplete` | some run had no token usage, so its cost is left out of the mean |

@@ -8,7 +8,7 @@ import { publish } from './commands/publish.ts';
 
 const USAGE = `benchm8 <command> --suite <name> [options]
 
-  freeze   --suite v2 [--from-suite v1]       snapshot the saved workflow IDs into a new suite
+  freeze   --suite v1                         snapshot every benchm8-test workflow and its fingerprint
   run      --suite v1 [--model <id>]... [--runs 3] [--tests <glob>] [--concurrency 4]
   score    --suite v1                         aggregate runs.jsonl into leaderboard.json
   publish  --suite v1                         send leaderboard and runs to the results sheet
@@ -19,7 +19,6 @@ async function main() {
     allowPositionals: true,
     options: {
       suite: { type: 'string', default: 'v1' },
-      'from-suite': { type: 'string' },
       model: { type: 'string', multiple: true, default: [] },
       runs: { type: 'string', default: '3' },
       tests: { type: 'string' },
@@ -38,7 +37,7 @@ async function main() {
 
   const mcp = await N8nMcp.connect(env.mcpUrl, requireMcpToken(env.mcpToken, command));
   try {
-    if (command === 'freeze') await freeze(mcp, suite, values['from-suite']);
+    if (command === 'freeze') await freeze(mcp, suite);
     else
       await run(mcp, loadModels(), {
         suite,

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { caseOutcomes, leaderboard, runAccuracy, validateCaseMap, type CaseMap, type ScorableRun, type ScoringConfig } from '../src/scoring.ts';
-import { buildLeaderboard, formatTable, runCost, scoredRuns } from '../src/commands/score.ts';
+import { buildLeaderboard, runCost, scoredRuns } from '../src/commands/score.ts';
 import { leaderboardRows } from '../src/commands/publish.ts';
 import type { RunRecord } from '../src/runs.ts';
 
@@ -254,33 +254,7 @@ test('visual Bongard problems and their text twins count half each, however many
   close(row.perceptionGap, 1);
 });
 
-test('paired label and rule differences can cancel in the blended representation gap', () => {
-  // Each pair differs in difficulty but visual always gains one label and loses half the rule points.
-  const problem = (testId: string, right: number, total: number) => three({
-    testId, passed: labels(right), judgePoints: 4, judgeScores: [{ judgeModel: 'j', total, max: 4 }],
-  });
-  const [row] = leaderboard([
-    ...problem('bongard-a', 4, 2), ...problem('bongard-text-a', 3, 4),
-    ...problem('bongard-b', 3, 0), ...problem('bongard-text-b', 2, 2),
-  ], {}, config);
-  const { visual, text } = row.categories.bongard.groups!;
-  close(visual.labelAccuracy, 0.875);
-  close(text.labelAccuracy, 0.625);
-  close(visual.ruleScore, 0.25);
-  close(text.ruleScore, 0.75);
-  close(visual.accuracy, 0.5);
-  assert.deepEqual(visual.labelAccuracyCI, [0.75, 1]);
-  assert.deepEqual(text.ruleScoreCI, [0.5, 1]);
-  assert.deepEqual(text.accuracyCI, [0.25, 0.75]);
-  assert.deepEqual(row.labelGapCI, [0.25, 0.25]);
-  assert.deepEqual(row.ruleGapCI, [-0.5, -0.5]);
-  assert.deepEqual(row.representationGapCI, [0, 0]);
-  close(row.representationGap, 0);
-  const table = formatTable([row]);
-  for (const value of ['87.5', '62.5', '25.0', '75.0']) assert.ok(table.includes(value));
-});
-
-test('the representation gap interval resamples each problem with its text twin', () => {
+test('the perception gap interval resamples each problem with its text twin', () => {
   // every visual problem is exactly 0.5 better than its twin, but problems differ a lot from each other:
   // resampling pairs together keeps the gap at 0.5 in every draw; resampling tests apart would not.
   const runs = [1, 2, 3, 4, 5].flatMap((p) => [
@@ -288,19 +262,13 @@ test('the representation gap interval resamples each problem with its text twin'
     ...three({ testId: `bongard-text-gen-00${p}`, passed: labels(p % 2 ? 3 : 2) }),
   ]);
   const [row] = leaderboard(runs, {}, config);
-  close(row.representationGap, 0.5);
-  assert.deepEqual(row.representationGapCI, row.perceptionGapCI);
   close(row.perceptionGap, 0.5);
   close(row.perceptionGapCI![0], 0.5);
   close(row.perceptionGapCI![1], 0.5);
 });
 
-test('without text twins no representation or component gap is reported', () => {
+test('without text twins there is no perception gap', () => {
   const [row] = leaderboard(three({ testId: 'bongard-gen-001', passed: labels(4) }), {}, config);
-  assert.equal(row.representationGap, null);
-  assert.equal(row.representationGapCI, null);
-  assert.equal(row.labelGapCI, null);
-  assert.equal(row.ruleGapCI, null);
   assert.equal(row.perceptionGap, null);
   assert.equal(row.categories.bongard.groups, undefined);
 });
@@ -310,9 +278,6 @@ test('publish sends Bongard visual, text and gap as their own columns', () => {
   const [flat] = leaderboardRows(leaderboard(runs, {}, config)) as Array<Record<string, unknown>>;
   close(flat.accuracy_bongard_visual as number, 1);
   close(flat.accuracy_bongard_text as number, 0.5);
-  close(flat.representationGap as number, 0.5);
-  close(flat.labelAccuracy_bongard_text as number, 0.75);
-  close(flat.labelGap as number, 0.25);
   close(flat.perceptionGap as number, 0.5);
   assert.ok('perceptionGap_lo' in flat && 'perceptionGap_hi' in flat);
 });

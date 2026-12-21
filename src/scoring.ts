@@ -82,8 +82,6 @@ export interface CaseOutcome {
   passed: boolean;
   /** A_case in [0, 1]: deterministic credit blended with the judge fraction at the test's judge weight. */
   accuracy: number;
-  labelAccuracy?: number;
-  ruleScore?: number;
 }
 
 /**
@@ -107,7 +105,7 @@ export function caseOutcomes(run: ScorableRun, caseMap: CaseMap): CaseOutcome[] 
     const L = run.checks.length;
     const right = run.checks.filter((c) => c.passed).length;
     const credit = L ? Math.max(0, (right / L - 0.5) / 0.5) : 0;
-    return [{ passed: L > 0 && right === L, accuracy: blend(credit), labelAccuracy: L ? right / L : 0, ruleScore: q }];
+    return [{ passed: L > 0 && right === L, accuracy: blend(credit) }];
   }
 
   const groups = caseGroups(run.testId, run.checks.length, caseMap);
@@ -151,18 +149,8 @@ export function testCluster(testId: string, category: string): string {
   return category === 'bongard' ? testId.replace(/^bongard-(text-)?/, '') : testId;
 }
 
-type Interval = [number, number];
-
-interface BongardMetrics {
+export interface GroupResult {
   accuracy: number;
-  labelAccuracy: number; // raw share right, before chance correction
-  ruleScore: number; // mean judge fraction, before weighting
-}
-
-export interface GroupResult extends BongardMetrics {
-  accuracyCI: Interval;
-  labelAccuracyCI: Interval;
-  ruleScoreCI: Interval;
   costPerCaseUsd: number;
   score: number | null;
   pass3: number;
@@ -202,13 +190,6 @@ export interface LeaderboardRow {
   cases: number;
   categories: Record<string, CategoryResult>;
   /** Bongard accuracy on the visual problems minus their text twins; null without both. CI clustered by problem. */
-  representationGap: number | null;
-  representationGapCI: Interval | null;
-  labelGap: number | null;
-  labelGapCI: Interval | null;
-  ruleGap: number | null;
-  ruleGapCI: Interval | null;
-  /** Legacy JSON aliases for the blended representation gap. */
   perceptionGap: number | null;
   perceptionGapCI: [number, number] | null;
   runsMissing: string[];
@@ -221,8 +202,6 @@ interface TestTotals {
   group: string;
   cluster: string;
   accSum: number; // sum of A_case over every case in every run
-  labelSum: number;
-  ruleSum: number;
   caseRuns: number; // cases x runs
   costSum: number; // sum of run costs over costed runs
   costedCaseRuns: number; // cases x costed runs
@@ -238,8 +217,6 @@ function testTotals(testId: string, category: string, runs: ScorableRun[], caseM
     group: testGroup(testId, category),
     cluster: testCluster(testId, category),
     accSum: 0,
-    labelSum: 0,
-    ruleSum: 0,
     caseRuns: 0,
     costSum: 0,
     costedCaseRuns: 0,
@@ -253,10 +230,6 @@ function testTotals(testId: string, category: string, runs: ScorableRun[], caseM
     const cases = outcomes[k];
     const n = cases.length;
     t.accSum += cases.reduce((s, c) => s + c.accuracy, 0);
-    if (category === 'bongard') {
-      t.labelSum += cases[0].labelAccuracy!;
-      t.ruleSum += cases[0].ruleScore!;
-    }
     t.caseRuns += n;
     // Token cost per case = run cost / cases in the test, so summing run costs and dividing by case-runs is the mean.
     if (r.costUsd == null) t.costIncomplete = true;
@@ -278,7 +251,7 @@ interface CategoryNumbers {
   accuracy: number;
   costPerCaseUsd: number;
   K: number; // NaN when cost is unknown
-  groups: Record<string, BongardMetrics & { costPerCaseUsd: number; K: number }>;
+  groups: Record<string, { accuracy: number; costPerCaseUsd: number; K: number }>;
 }
 
 /** Case means within each group, then the plain mean of the groups (one group outside bongard). */
@@ -286,12 +259,9 @@ function categoryNumbers(tests: TestTotals[], w: number, lambda: number, secsPer
   const speed = lambda > 0 ? lambda * secsPerCase : 0;
   const groups: CategoryNumbers['groups'] = {};
   for (const [g, ts] of groupBy(tests, (t) => t.group)) {
-    const count = sum(ts.map((t) => t.caseRuns));
-    const accuracy = sum(ts.map((t) => t.accSum)) / count;
-    const labelAccuracy = sum(ts.map((t) => t.labelSum)) / count;
-    const ruleScore = sum(ts.map((t) => t.ruleSum)) / count;
+    const accuracy = sum(ts.map((t) => t.accSum)) / sum(ts.map((t) => t.caseRuns));
     const costPerCaseUsd = sum(ts.map((t) => t.costSum)) / sum(ts.map((t) => t.costedCaseRuns));
-    groups[g] = { accuracy, labelAccuracy, ruleScore, costPerCaseUsd, K: costPerCaseUsd + speed + (1 - accuracy) * w };
+    groups[g] = { accuracy, costPerCaseUsd, K: costPerCaseUsd + speed + (1 - accuracy) * w };
   }
   const gs = Object.values(groups);
   return {
@@ -307,8 +277,8 @@ const passShare = (tests: TestTotals[]) => {
   return all.filter(Boolean).length / all.length;
 };
 
-const gapOf = (groups: CategoryNumbers['groups'], metric: keyof BongardMetrics) =>
-  groups.visual && groups.text ? groups.visual[metric] - groups.text[metric] : null;
+const gapOf = (n: CategoryNumbers | undefined) =>
+  n?.groups.visual && n.groups.text ? n.groups.visual.accuracy - n.groups.text.accuracy : NaN;
 
 /**
  * Leaderboard rows, ranked by score (highest first; models without a score last).
@@ -332,14 +302,13 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
     const cats = [...byCategory.keys()].sort();
     const testsOf = (cat: string) => byCategory.get(cat)!.map((t) => t.totals);
 
-    const kFail = mean(cats.map((c) => failureWeight(config, c)));
     const categories: Record<string, CategoryResult> = {};
-    const fixedSecs = Object.fromEntries(cats.map((cat) => [cat, weightedMedian(testsOf(cat).flatMap((t) => t.secsPerCase))]));
+    const fixedSecs: Record<string, number> = {};
     const numbers: Record<string, CategoryNumbers> = {};
-    const ci = bootstrap(cats.map(testsOf), cats, config, fixedSecs, model, kFail);
     for (const cat of cats) {
       const tests = testsOf(cat);
       const w = failureWeight(config, cat);
+      fixedSecs[cat] = weightedMedian(tests.flatMap((t) => t.secsPerCase));
       const n = (numbers[cat] = categoryNumbers(tests, w, config.lambdaUsdPerSec, fixedSecs[cat]));
       const byGroup = groupBy(tests, (t) => t.group);
       const groups =
@@ -349,11 +318,6 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
                 g,
                 {
                   accuracy: n.groups[g].accuracy,
-                  labelAccuracy: n.groups[g].labelAccuracy,
-                  ruleScore: n.groups[g].ruleScore,
-                  accuracyCI: ci.group(g, 'accuracy'),
-                  labelAccuracyCI: ci.group(g, 'labelAccuracy'),
-                  ruleScoreCI: ci.group(g, 'ruleScore'),
                   costPerCaseUsd: n.groups[g].costPerCaseUsd,
                   score: toScore(n.groups[g].K, w),
                   pass3: passShare(ts),
@@ -379,10 +343,10 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
 
     const catValues = cats.map((c) => categories[c]);
     const K = mean(cats.map((c) => numbers[c].K));
+    const kFail = mean(cats.map((c) => failureWeight(config, c)));
     const score = toScore(K, kFail);
-    const groups = numbers.bongard?.groups ?? {};
-    const representationGap = gapOf(groups, 'accuracy');
-    const representationGapCI = ci.gap('accuracy');
+    const ci = bootstrap(cats.map(testsOf), cats, config, fixedSecs, model, kFail);
+    const gap = gapOf(numbers.bongard);
 
     const expected = expectedTests ?? totals.map((t) => t.totals.testId);
     const counts = new Map([...groupBy(modelRuns, (r) => r.testId)].map(([id, rs]) => [id, rs.length]));
@@ -405,14 +369,8 @@ export function leaderboard(runs: ScorableRun[], caseMap: CaseMap, config: Scori
       tests: totals.length,
       cases: sum(catValues.map((c) => c.cases)),
       categories,
-      representationGap,
-      representationGapCI,
-      labelGap: gapOf(groups, 'labelAccuracy'),
-      labelGapCI: ci.gap('labelAccuracy'),
-      ruleGap: gapOf(groups, 'ruleScore'),
-      ruleGapCI: ci.gap('ruleScore'),
-      perceptionGap: representationGap,
-      perceptionGapCI: representationGapCI,
+      perceptionGap: Number.isFinite(gap) ? gap : null,
+      perceptionGapCI: Number.isFinite(gap) ? ci.perceptionGap : null,
       runsMissing,
       costIncomplete: totals.some((t) => t.totals.costIncomplete),
     } satisfies LeaderboardRow;
@@ -435,7 +393,7 @@ export function toScore(K: number, kFail: number): number | null {
 }
 
 /**
- * Percentile intervals on the score, accuracy and Bongard metrics and gaps, clustered: each resample draws, within every
+ * Percentile intervals on the score, accuracy and the perception gap, clustered: each resample draws, within every
  * category, as many clusters as it has, with replacement, keeping each cluster's runs together. A cluster is one test,
  * except in bongard, where a problem and its text twin form one cluster, so the gap's interval reflects the pairing.
  * A and token cost come from the same draw, so the score's interval reflects their correlation. w, K_fail, lambda and the speed term
@@ -447,7 +405,7 @@ function bootstrap(testsByCat: TestTotals[][], cats: string[], config: ScoringCo
   const clustersByCat = testsByCat.map((tests) => [...groupBy(tests, (t) => t.cluster).values()]);
   const scores: number[] = [];
   const accs: number[] = [];
-  const draws: CategoryNumbers['groups'][] = [];
+  const gaps: number[] = [];
   for (let b = 0; b < resamples; b++) {
     let kSum = 0;
     let aSum = 0;
@@ -456,7 +414,7 @@ function bootstrap(testsByCat: TestTotals[][], cats: string[], config: ScoringCo
       const n = categoryNumbers(draw, failureWeight(config, cats[i]), config.lambdaUsdPerSec, secs[cats[i]]);
       kSum += n.K;
       aSum += n.accuracy;
-      if (cats[i] === 'bongard') draws.push(n.groups);
+      if (cats[i] === 'bongard') gaps.push(gapOf(n));
     });
     scores.push(1000 * (1 - kSum / testsByCat.length / kFail));
     accs.push(aSum / testsByCat.length);
@@ -466,15 +424,7 @@ function bootstrap(testsByCat: TestTotals[][], cats: string[], config: ScoringCo
     const s = xs.filter(Number.isFinite).sort((a, b) => a - b);
     return [quantile(s, lo), quantile(s, 1 - lo)];
   };
-  return {
-    score: interval(scores),
-    accuracy: interval(accs),
-    group: (g: string, metric: keyof BongardMetrics) => interval(draws.map((d) => d[g]?.[metric] ?? NaN)),
-    gap: (metric: keyof BongardMetrics) => {
-      const gaps = draws.map((d) => gapOf(d, metric)).filter((x) => x != null);
-      return gaps.length ? interval(gaps) : null;
-    },
-  };
+  return { score: interval(scores), accuracy: interval(accs), perceptionGap: interval(gaps) };
 }
 
 // ---------- small helpers ----------
