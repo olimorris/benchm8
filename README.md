@@ -46,7 +46,7 @@ npx benchm8 --help
 
 | Command | What it does | Needs the MCP token |
 | --- | --- | --- |
-| `freeze --suite v1` | Snapshots every workflow tagged `benchm8-test` into `suites/v1/` | Yes |
+| `freeze --suite v2 --from-suite v1` | Uses the workflow IDs in the v1 manifest to snapshot live workflows into a new directory. Never overwrites an existing suite. | Yes |
 | `run --suite v1 --model <id>` | Runs each test for the model and appends to `results/v1/runs.jsonl` | Yes |
 | `score --suite v1` | Rebuilds `results/v1/leaderboard.json` from the raw records | No |
 | `publish --suite v1` | Sends the leaderboard and runs to the results sheet | No |
