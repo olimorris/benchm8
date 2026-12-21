@@ -2,22 +2,6 @@
 
 Generates the pool of visual Bongard problems that the Benchm8 `bongard` tests draw from. It drives the `bongard` library from NVIDIA's [Bongard-LOGO](https://github.com/NVlabs/Bongard-LOGO) repo to sample new problems from fresh seeds. None of the 12,000 problems in the published Bongard-LOGO dataset are used.
 
-## Unpublished v1 holdout
-
-Use the prerequisites below and the reviewed NVIDIA revision `9df7c78ee9c6a2ff041b48d9ed407359aac259c3`. Use a fresh **private** path outside the checkout, not a shared directory or pilot folder.
-
-```sh
-python3 -I tools/bongard-logo/gen_pool.py --bongard-repo "$BONGARD_REPO" --holdout --out "$PRIVATE/draw"
-python3 -I tools/bongard-logo/gen_pool.py --bongard-repo "$BONGARD_REPO" --holdout --out "$PRIVATE/replay" --replay-key "$PRIVATE/draw/draw.key"
-diff -qr "$PRIVATE/draw" "$PRIVATE/replay"
-```
-
-The generator draws 10 per type, nine candidate panels per side. It holds the four query labels fixed through candidate retries. Each of the 14 nonconstant sequences is equally likely. Twins share the sheet and query ordering. We exclude symmetry, validate the rounded scripts, check free-form distance from the template and reject persistent one-token shortcuts across examples **and queries**. These filters cannot replace blind human review.
-
-Keep the entire directory private, including `draw.key`, the per-file SHA-256 manifest and grading keys. Only send the five image files OR the text twin to a subject. For tests set `TEST_DRAW` to a disposable full draw and `BONGARD_REPO` to the checkout, then run `python3 -m unittest discover -s tools/bongard-logo`. Without those variables integration tests skip. See [launch checks](../../docs/v1-launch.md).
-
-## Pilot only (legacy defaults below)
-
 The pool lives in Google Drive at My Drive > Benchm8 > Tests > Bongard, with one folder per problem. Workflows find that folder through the n8n Variable `BENCHM8_BONGARD_FOLDER_ID`, which falls back to `19JgFE-q1JYcNTjVUXDzCwdDhVcfguQfK`. `pool.json` here lists each problem's `id`, `type`, `seed` and `driveFolderId`. It leaves out the rules and answers on purpose: anything in a repo can end up in model training data, which would defeat generating fresh problems. The full manifest, with `concept`, `rule` and `queries`, stays in the Drive folder next to the problems, and the seeds regenerate everything.
 
 ## A problem

@@ -99,20 +99,9 @@ const whole = (x: number | null) => (x == null || !Number.isFinite(x) ? '-' : Ma
 
 export function formatTable(rows: LeaderboardRow[]): string {
   const cats = [...new Set(rows.flatMap((r) => Object.keys(r.categories)))].sort();
-  const bongard = (r: LeaderboardRow, g: string) => {
-    const group = r.categories.bongard?.groups?.[g];
-    return [pct(group?.accuracy ?? NaN), pct(group?.labelAccuracy ?? NaN), pct(group?.ruleScore ?? NaN)];
-  };
-  const gap = (r: LeaderboardRow) => {
-    const value = r.representationGap ?? r.perceptionGap;
-    const ci = r.representationGapCI ?? r.perceptionGapCI;
-    return value == null ? '-' : ci ? `${pct(value)} (${pct(ci[0])} to ${pct(ci[1])})` : pct(value);
-  };
-  const header = [
-    '#', 'model', 'score', '95% CI', 'A %', ...cats.map((c) => `A ${c}`),
-    'visual blend', 'visual labels', 'visual rule', 'text blend', 'text labels', 'text rule',
-    'representation gap (95% CI)', '$/case', 'pass^3', 's/run',
-  ];
+  const bongard = (r: LeaderboardRow, g: string) => pct(r.categories.bongard?.groups?.[g]?.accuracy ?? NaN);
+  const gap = (r: LeaderboardRow) => (r.perceptionGap == null ? '-' : `${pct(r.perceptionGap)} (${pct(r.perceptionGapCI![0])} to ${pct(r.perceptionGapCI![1])})`);
+  const header = ['#', 'model', 'score', '95% CI', 'A %', ...cats.map((c) => `A ${c}`), 'visual', 'text', 'gap (95% CI)', '$/case', 'pass^3', 's/run'];
   const body = rows.map((r) => [
     String(r.rank),
     r.model,
@@ -120,8 +109,8 @@ export function formatTable(rows: LeaderboardRow[]): string {
     r.scoreCI ? `${whole(r.scoreCI[0])} to ${whole(r.scoreCI[1])}` : '-',
     pct(r.accuracy),
     ...cats.map((c) => (c in r.categories ? pct(r.categories[c].accuracy) : '-')),
-    ...bongard(r, 'visual'),
-    ...bongard(r, 'text'),
+    bongard(r, 'visual'),
+    bongard(r, 'text'),
     gap(r),
     Number.isFinite(r.costPerCaseUsd) ? r.costPerCaseUsd.toFixed(5) : '-',
     pct(r.pass3),

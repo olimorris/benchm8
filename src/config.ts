@@ -4,6 +4,7 @@ import type { CaseMap, ScoringConfig } from './scoring.ts';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 export const PROJECT_ID = 'sTv6IPgwxoLsefuW'; // tdr project "Benchm8"
+export const TEST_TAG = 'benchm8-test';
 export const JUDGE_WORKFLOW = 'Judge'; // exact workflow name in the "Judging and publishing" folder
 export const DEFAULT_PUBLISH_URL = 'https://tdr.app.n8n.cloud/webhook/benchm8/publish';
 
