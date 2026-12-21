@@ -142,3 +142,31 @@ test('judges disagreeing on a perfect label set pause before the text twin', asy
   assert.equal(result.results?.at(-1)?.accuracy, null);
   assert.ok(!requests.some(r => r.workflowId === 'text'));
 });
+
+test('audit explains a failed calibration offline without accepting expanded names for Sol', async t => {
+  const { host, run, requests } = fixture(t);
+  const receipt = host.receipt;
+  host.receipt = async (...args) => {
+    const ex = await receipt(...args);
+    const data = ex.data.resultData.runData;
+    const result = data['Benchm8 Judge Result'][0].data.main[0][0].json;
+    if (args[2] === 'probe-0-0') {
+      result.scores[1].score = 2;
+      result.total = 5;
+    }
+    if (args[2] === 'probe-1-1') {
+      const rubric = data['Benchm8 Trigger'][0].data.main[0][0].json.body.rubric;
+      data['Score candidate against rubric'][0].data.main[0][0].json.output.scores =
+        result.scores.map((s: Json, i: number) => ({ ...s, criterion: s.criterion + ' - ' + rubric[i].description }));
+    }
+    return ex;
+  };
+  await assert.rejects(run('calibrate'), /Malformed/);
+  await assert.rejects(run('sample'), /Malformed/);
+  assert.equal(requests.length, 4);
+  host.inventory = host.start = host.receipt = async () => { throw new Error('network'); };
+  const report = await run('audit');
+  assert.deepEqual(report.calibration, [[[3, 2], [3, 3]], [[3, 3], [3, 3]]]);
+  assert.deepEqual(report.expandedNames, ['probe-1-1']);
+  assert.equal(report.matched, false);
+});

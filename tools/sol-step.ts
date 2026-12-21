@@ -22,8 +22,9 @@ if (phase === 'inspect') {
   const { pin, ready } = inspect(inventory());
   console.log(JSON.stringify({ pin, ready }));
 } else {
-  check(['replay', 'calibrate', 'sample'].includes(phase), 'Unknown phase');
-  if (phase !== 'replay') check(pin && process.env.BENCHM8_TRIAL_APPROVAL === [phase, pin, limit].join(':'), 'Missing phase approval');
+  check(['audit', 'replay', 'calibrate', 'sample'].includes(phase), 'Unknown phase');
+  const offline = phase === 'replay' || phase === 'audit';
+  if (!offline) check(pin && process.env.BENCHM8_TRIAL_APPROVAL === [phase, pin, limit].join(':'), 'Missing phase approval');
   class Handoff extends Error {}
   try {
     const result = await runTrial({
@@ -37,7 +38,7 @@ if (phase === 'inspect') {
         console.log(JSON.stringify({ action: 'poll', name, workflowId, executionId }));
         throw new Handoff();
       },
-    }, { root, pin, phase: phase as Phase, stopUsd: phase === 'replay' ? 1 : Number(limit) });
+    }, { root, pin, phase: phase as Phase, stopUsd: offline ? 1 : Number(limit) });
     console.log(JSON.stringify({ action: 'stop', ...result }));
   } catch (error) {
     if (!(error instanceof Handoff)) throw error;

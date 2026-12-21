@@ -10,6 +10,14 @@ Run `node tools/sol-trial.ts` with the private December pilot records to estimat
 4. Record the actual draft, tool observations and judge inputs privately for review. Existing checks cannot establish that every claim in prose is true. Compare the prose to source facts manually before expanding. Do not award factual credit for polished prose.
 5. Verify model routing, current prices, token limits, stop conditions and explicit spending approval. Disable automatic retries. Require separate approval for live staging and paid calls.
 
+## Investigating a failed check
+
+Run `node tools/sol-step.ts audit <digest>` against the four saved calibration receipts. This reads only local files. It reports scores, estimated costs and any criterion names that include the exact rubric description after “ - ”. Only the diagnostic accepts that format, and it reports a failed check. It cannot clear the trial to run.
+
+The first check changed the answer itself. Adding an amount can clarify which payment to investigate, so a different clarity score does not establish that a judge penalised facts missing from its brief.
+
+Proposed replacement (not enabled): give each judge the **same answer** containing the verified amount twice. Keep the audience, instructions and rubric fixed. Include the amount in one brief and omit it from the other. Require identical scores per criterion within each judge, exact criterion names and no factual grading in the reasons. Check the reasons manually. A pass is a smoke test, not evidence of general fairness. Use a fresh private directory and separate approval; never overwrite the failed check.
+
 ## After the sample
 
 Keep these five runs out of the leaderboard. Check every answer, tool result, judge reason and usage record. Reproduce the score offline and test interruption and resume without additional calls. Stop on any mismatch. Before 210 runs, finish the other business rubrics, review all 30 pairs and freeze the complete configuration. Seek a new budget approval. If the benchmark changes after validation, rerun Sol on the final version before comparing models.
